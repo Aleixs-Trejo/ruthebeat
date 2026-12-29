@@ -23,3 +23,5 @@ export const interpretarTecla = (key: string) => {
   const encontrada = TECLAS.find(({ tecla }) => tecla === key.toLowerCase());
   return encontrada ? { nota: encontrada.nota } : null;
 };
+
+export const limitarOctava = (octava: number) => Math.min(OCTAVA_MAX, Math.max(OCTAVA_MIN, octava));

@@ -1,82 +1,12 @@
-/* Sin preflight: el diseño original parte de los estilos del navegador. */
-@layer theme, base, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import "tailwindcss";
 
 @theme {
-  --color-fondo: #11111b;
-  --color-fondo-hover: #1e1e2e;
-  --color-texto: #fff;
-  --color-texto-secundario: #cdd6f4;
-  --color-texto-terciario: #7f849c;
-}
-
-@layer base {
-  html {
-    box-sizing: border-box;
-    font-family: sans-serif;
-    font-size: 16px;
-    scroll-behavior: smooth;
-  }
-
-  *, *::before, *::after {
-    box-sizing: inherit;
-    padding: 0;
-    margin: 0;
-  }
-
-  body {
-    position: relative;
-    width: 100%;
-    overflow-x: hidden;
-    background-color: var(--color-fondo);
-  }
-
-  h1, h2, h3 {
-    color: var(--color-texto);
-    font-weight: 400;
-  }
-
-  button {
-    display: block;
-    background-color: transparent;
-    border: thin solid var(--color-texto-secundario);
-    border-radius: 0.5rem;
-    padding: 0.5rem 1rem;
-    cursor: pointer;
-    font-family: inherit;
-    font-size: 0.915rem;
-    color: var(--color-texto);
-    transition: 300ms ease;
-  }
-
-  button:hover {
-    background-color: var(--color-fondo-hover);
-  }
-
-  a {
-    display: inline-block;
-    text-decoration: none;
-    color: var(--color-texto);
-    font-weight: 600;
-    transition: 300ms ease;
-  }
-
-  img, svg {
-    display: block;
-  }
-
-  li {
-    list-style: none;
-  }
-
-  p {
-    text-wrap: pretty;
-    font-size: 0.912rem;
-  }
-
-  span, p {
-    color: var(--color-texto-secundario);
-    font-weight: 300;
-  }
+  --color-fondo: #15132b;
+  --color-panel: #221f45;
+  --color-tecla-clara: #f4f2ff;
+  --color-tecla-oscura: #2c2857;
+  --color-rosa: #ff5d8f;
+  --color-ambar: #ffb627;
+  --color-turquesa: #2ee6c5;
+  --color-azul: #5aa9ff;
 }

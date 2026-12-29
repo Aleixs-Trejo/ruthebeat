@@ -1,4 +1,7 @@
-<button type="button" id="volver" data-inicio={import.meta.env.BASE_URL}>Go Back</button>
+<button type="button" id="volver" data-inicio={import.meta.env.BASE_URL} class="flex cursor-pointer items-center gap-1 self-start rounded-md border border-black bg-azul px-3 py-2 text-sm font-bold text-fondo">
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+  Volver
+</button>
 
 <script>
   const boton = document.querySelector<HTMLButtonElement>('#volver')!;

@@ -6,8 +6,8 @@ import drumsImg from '../assets/drums-home.webp';
 
 const base = import.meta.env.BASE_URL;
 const instrumentos = [
-  { href: `${base}keyboard/`, img: keyboardImg, titulo: 'Keyboard' },
-  { href: `${base}drums/`, img: drumsImg, titulo: 'Drums' },
+  { href: `${base}keyboard/`, img: keyboardImg, titulo: 'Teclado', color: 'bg-rosa' },
+  { href: `${base}drums/`, img: drumsImg, titulo: 'Batería', color: 'bg-ambar' },
 ];
 ---
 
@@ -17,30 +17,20 @@ const instrumentos = [
     const antigua = location.hash.match(/^#\/(keyboard|drums)\/?$/);
     if (antigua) location.replace(`${base}${antigua[1]}/`);
   </script>
-  <section class="py-8">
-    <div class="flex flex-col gap-12">
-      <div class="mx-auto flex w-[90%] max-w-300 flex-col items-center gap-2 text-center">
-        <h1 class="text-[clamp(2rem,3vw,3.5rem)]">Welcome to <span>"Are U Beat?"</span></h1>
-        <span class="flex flex-wrap items-center justify-center gap-[0.2rem] text-[clamp(0.7rem,3vw,0.8rem)] text-texto-terciario">
-          A musical instruments collection developed by:
-          <a href="https://github.com/Aleixs-Trejo/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1">
-            Alesis
-            <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 3l5 3a10 10 0 0 1 6 0l5-3v10a8 7 0 0 1-16 0z" />
-              <path d="M9 12v.01M15 12v.01M11 16h2" />
-            </svg>
-          </a>
-        </span>
-      </div>
-      <div class="mx-auto w-[90%] max-w-300">
-        <ul class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,23rem),1fr))] place-items-center gap-8">
-          {instrumentos.map(instrumento => (
-            <li class="group h-full rounded-2xl transition-all duration-300 hover:shadow-[1px_1px_16px_-8px_var(--color-texto-secundario)]">
-              <CardLink {...instrumento} />
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  </section>
+  <main class="mx-auto flex w-[90%] max-w-4xl flex-col gap-10 py-8">
+    <header class="flex flex-col items-center gap-3 text-center">
+      <h1 class="text-4xl font-bold sm:text-5xl"><span class="text-turquesa">Are U</span> <span class="text-rosa">Beat?</span></h1>
+      <p class="text-sm text-white/70">
+        Una colección de instrumentos musicales creada por{' '}
+        <a href="https://github.com/Aleixs-Trejo/" target="_blank" rel="noopener noreferrer" class="font-bold text-ambar">Alesis</a>
+      </p>
+    </header>
+    <ul class="grid gap-6 sm:grid-cols-2">
+      {instrumentos.map(instrumento => (
+        <li class="flex">
+          <CardLink {...instrumento} />
+        </li>
+      ))}
+    </ul>
+  </main>
 </Layout>

@@ -4,10 +4,12 @@ import BotonVolver from '../components/BotonVolver.astro';
 ---
 
 <Layout>
-  <section>
+  <main class="flex flex-col items-center gap-4 p-3 sm:p-5">
     <BotonVolver />
-    <h2 class="text-2xl">Drums</h2>
-    <p lang="es">Hola amigo curiosito, aún estoy chambeando en esta sección, por mientras puedes ir a: </p>
-    <a href={`${import.meta.env.BASE_URL}keyboard/`}>Keyboard</a>
-  </section>
+    <h1 class="text-3xl font-bold text-ambar">Batería</h1>
+    <div class="flex w-full max-w-150 flex-col items-center gap-4 rounded-xl border border-black bg-panel p-5 text-center">
+      <p>Hola amigo curiosito, aún estoy chambeando en esta sección, por mientras puedes ir a:</p>
+      <a href={`${import.meta.env.BASE_URL}keyboard/`} class="rounded-md border border-black bg-rosa px-4 py-2 font-bold text-fondo">Teclado</a>
+    </div>
+  </main>
 </Layout>
