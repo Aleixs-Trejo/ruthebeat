@@ -1,33 +1,44 @@
 import * as Tone from 'tone';
 import { DURACION_MAXIMA } from '../lib/grabacion';
 import { puntoDeGrabacion } from './motor';
+import { puntoDePista } from './pista';
 
 export interface Audio {
   canales: Float32Array[];
+  // La pista base va aparte para poder exportar con o sin ella.
+  pista?: Float32Array[];
   frecuencia: number;
 }
 
 let capturando: (() => Audio) | undefined;
 
-// Tone no expone el procesado de muestras, así que la mezcla pasa como stream a un contexto nativo.
+// Tone no expone el procesado de muestras, así que el audio pasa como stream a un contexto nativo.
 // shortcut: ScriptProcessor está obsoleto, pero captura sin pérdida y sin HTTPS; pasar a AudioWorklet si algún navegador lo retira.
-export const iniciarCaptura = async (alAvanzar: (segundos: number) => void, alLlegarAlLimite: () => void) => {
+export const prepararCaptura = async (conPista: boolean, alAvanzar: (segundos: number) => void, alLlegarAlLimite: () => void) => {
   const contexto = Tone.getContext();
   // Se crea antes de cualquier espera para no perder el gesto del usuario (iOS).
   const captura = new AudioContext({ sampleRate: contexto.sampleRate });
   await Promise.all([Tone.start(), captura.resume()]);
 
-  const origen = puntoDeGrabacion();
-  const destino = contexto.createMediaStreamDestination();
-  Tone.connect(origen, destino);
-  const fuente = captura.createMediaStreamSource(destino.stream);
-  const procesador = captura.createScriptProcessor(4096, 2, 2);
-  const bloques: Float32Array[][] = [[], []];
+  // Un solo procesador con cuatro canales (teclado y pista) para que salgan sincronizados.
+  const union = captura.createChannelMerger(4);
+  const desconectar = [puntoDeGrabacion(), puntoDePista()].map((origen, n) => {
+    const destino = contexto.createMediaStreamDestination();
+    Tone.connect(origen, destino);
+    const division = captura.createChannelSplitter(2);
+    captura.createMediaStreamSource(destino.stream).connect(division);
+    division.connect(union, 0, n * 2);
+    division.connect(union, 1, n * 2 + 1);
+    return () => Tone.disconnect(origen, destino);
+  });
+  const procesador = captura.createScriptProcessor(4096, 4, 2);
+  const bloques: Float32Array[][] = [[], [], [], []];
   const frecuencia = captura.sampleRate;
   let muestras = 0;
+  let activa = false;
 
   procesador.onaudioprocess = ({ inputBuffer }) => {
-    if (muestras >= DURACION_MAXIMA * frecuencia) return;
+    if (!activa || muestras >= DURACION_MAXIMA * frecuencia) return;
     bloques.forEach((canal, i) => canal.push(new Float32Array(inputBuffer.getChannelData(i))));
     muestras += inputBuffer.length;
     alAvanzar(muestras / frecuencia);
@@ -35,20 +46,22 @@ export const iniciarCaptura = async (alAvanzar: (segundos: number) => void, alLl
   };
 
   // Solo procesa si está conectado a una salida; como no escribe en ella, no suena.
-  fuente.connect(procesador);
+  union.connect(procesador);
   procesador.connect(captura.destination);
 
   capturando = () => {
     procesador.onaudioprocess = null;
-    Tone.disconnect(origen, destino);
+    desconectar.forEach(soltar => soltar());
     void captura.close();
     const canales = bloques.map(partes => {
       const canal = new Float32Array(muestras);
       partes.reduce((desde, parte) => (canal.set(parte, desde), desde + parte.length), 0);
       return canal;
     });
-    return { canales, frecuencia };
+    return { canales: canales.slice(0, 2), pista: conPista ? canales.slice(2) : undefined, frecuencia };
   };
+
+  return () => (activa = true);
 };
 
 export const detenerCaptura = () => {

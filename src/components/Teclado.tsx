@@ -6,19 +6,21 @@ import { INSTRUMENTOS } from '../lib/instrumentos';
 import { esDelPiano, midiDe, VISIBLES_MAX } from '../lib/piano';
 import { interpretarTecla } from '../lib/teclado';
 import { $ajustes, $cargando, $fallo, $instrumento, $octava, $sustain, $volumen, alternarDobles, alternarSustain, cambiarInstrumento, cambiarOctava, cambiarVolumen, cargarAjustes, levantar, pisarSustain, pulsar, soltarTodo } from '../stores/teclado';
-import { $toma } from '../stores/grabacion';
+import { $cuenta, $toma } from '../stores/grabacion';
+import { cargarSincronia, silenciar } from '../stores/pista';
 import { BotonGrabar } from './BotonGrabar';
 import { MapaPiano } from './MapaPiano';
 import { PanelEfectos } from './PanelEfectos';
 import { Toaster } from './Toaster';
 import { VentanaGrabacion } from './VentanaGrabacion';
+import { BotonesTransporte, BotonPista } from './VentanaPista';
 import { Perilla } from './Perilla';
 import { Teclas } from './Teclas';
 import { Visualizador } from './Visualizador';
 
 // En vertical las teclas quedarían demasiado angostas con más.
 const VISIBLES_MAX_VERTICAL = 9;
-const BOTON = 'cursor-pointer whitespace-nowrap rounded-md border border-black px-3 py-2 text-sm font-bold text-fondo';
+const BOTON = 'cursor-pointer whitespace-nowrap rounded-md border border-black px-2 py-2 md:px-3 text-sm font-bold text-fondo';
 
 export default function Teclado({ children }: { children?: ComponentChildren }) {
   const { dobles, teclados } = useStore($ajustes);
@@ -27,6 +29,7 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
   const instrumento = useStore($instrumento);
   const cargando = useStore($cargando);
   const fallo = useStore($fallo);
+  const cuenta = useStore($cuenta);
 
   const [vertical, setVertical] = useState(false);
   const maximo = vertical ? VISIBLES_MAX_VERTICAL : VISIBLES_MAX;
@@ -41,12 +44,13 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
 
   useEffect(() => {
     cargarAjustes();
+    cargarSincronia();
 
     const alPulsar = (e: KeyboardEvent) => {
       // Con la ventana de guardado abierta el teclado no suena.
       if ($toma.get()) return;
       // En el selector las letras sirven para buscar opciones.
-      if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
       // Con el panel abierto, la barra espaciadora activa sus botones.
       if (e.code === 'Space' && (e.target as Element).closest?.('dialog')) return;
       if (e.code === 'Space') {
@@ -89,20 +93,23 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
     return () => {
       escuchas.forEach(([destino, tipo, fn]) => destino.removeEventListener(tipo, fn));
       callar();
+      silenciar();
     };
   }, []);
 
   return (
     <>
-      <header class="flex items-center gap-2 border-b border-black bg-panel px-2 py-1">
+      <header class="flex flex-wrap items-center gap-1.5 md:gap-2 border-b border-black bg-panel px-2 py-1">
         {children}
-        <div class="min-w-0 flex-1 portrait:hidden">
+        <div class="hidden min-w-0 flex-1 md:block portrait:hidden">
           <Visualizador />
         </div>
         <BotonGrabar />
+        <BotonesTransporte />
+        <BotonPista />
         <select
           aria-label="Instrumento"
-          class="min-w-0 cursor-pointer portrait:flex-1 rounded-md border border-black bg-turquesa px-2 py-2 text-sm font-bold text-fondo"
+          class="min-w-0 flex-1 basis-24 cursor-pointer rounded-md md:flex-none md:basis-auto portrait:min-w-32 portrait:flex-1 border border-black bg-turquesa px-2 py-2 text-sm font-bold text-fondo"
           value={instrumento}
           onChange={e => {
             cambiarInstrumento(e.currentTarget.value);
@@ -119,13 +126,14 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
         </button>
         <button type="button" class={`${BOTON} bg-rosa portrait:hidden`} aria-label={dobles ? 'Usar un teclado' : 'Usar dos teclados'} onClick={alternarDobles}>
           {dobles ? '2' : '1'}
-          <span class="hidden sm:inline">{dobles ? ' teclados' : ' teclado'}</span>
+          <span class="hidden md:inline">{dobles ? ' teclados' : ' teclado'}</span>
         </button>
         <PanelEfectos />
         <Perilla etiqueta="Volumen" valor={volumen} onCambio={cambiarVolumen} compacta ocultarEtiqueta />
       </header>
       <VentanaGrabacion />
       <Toaster />
+      <p aria-live="assertive" class={cuenta ? 'pointer-events-none fixed inset-0 z-10 flex items-center justify-center text-9xl font-black text-ambar drop-shadow-[0_2px_8px_black]' : 'sr-only'}>{cuenta}</p>
       <p aria-live="polite" class={`text-center text-sm text-ambar ${cargando || fallo ? 'px-2 py-1' : 'sr-only'}`}>
         {cargando ? 'Cargando instrumento...' : fallo ? 'No se pudo cargar el instrumento. Revisa tu conexión y vuelve a elegirlo.' : ''}
       </p>

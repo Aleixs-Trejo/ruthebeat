@@ -1,30 +1,78 @@
 import { atom } from 'nanostores';
-import { detenerCaptura, iniciarCaptura, type Audio } from '../audio/grabadora';
+import { detenerCaptura, prepararCaptura, type Audio } from '../audio/grabadora';
+import { activarAudio } from '../audio/motor';
+import { ahora, clic } from '../audio/pista';
 import { RECORTE_MINIMO } from '../lib/grabacion';
+import { $bpm, $pista, apagarMetronomoSuelto, arrancar, detenerPista, silenciar } from './pista';
 import { pisarSustain, soltarTodo } from './teclado';
 import { avisar } from './toast';
 
 export const $grabando = atom(false);
 export const $segundos = atom(0);
+// Número de la cuenta regresiva; null cuando no hay cuenta.
+export const $cuenta = atom<number | null>(null);
 // La grabación pendiente de guardar o descartar.
 export const $toma = atom<Audio | null>(null);
 
+let pendientes: (() => void)[] = [];
+let intento = 0;
+
+const cancelarPendientes = () => {
+  intento++;
+  pendientes.forEach(cancelar => cancelar());
+  pendientes = [];
+  $cuenta.set(null);
+};
+
+const luego = (segundos: number, hacer: () => void) => {
+  const reloj = setTimeout(hacer, segundos * 1000);
+  pendientes.push(() => clearTimeout(reloj));
+};
+
 export const detenerGrabacion = () => {
+  const contando = $cuenta.get() !== null;
+  cancelarPendientes();
   const audio = detenerCaptura();
   $grabando.set(false);
-  if (!audio) return;
-  if (audio.canales[0]!.length < RECORTE_MINIMO * audio.frecuencia) return avisar('La grabación fue demasiado corta.');
+  if (!audio || contando) return detenerPista();
+  if (audio.canales[0]!.length < RECORTE_MINIMO * audio.frecuencia) {
+    detenerPista();
+    return avisar('La grabación fue demasiado corta.');
+  }
+  apagarMetronomoSuelto();
   pisarSustain(false);
   soltarTodo();
   $toma.set(audio);
 };
 
 export const iniciarGrabacion = async () => {
+  silenciar();
+  cancelarPendientes();
+  const propio = intento;
+  const bpm = $bpm.get();
+  const [pasos, paso] = bpm ? [4, 60 / bpm] : [3, 1];
   $segundos.set(0);
   $grabando.set(true);
+  $cuenta.set(pasos);
   try {
-    await iniciarCaptura(segundos => $segundos.set(segundos), detenerGrabacion);
+    const [grabar] = await Promise.all([prepararCaptura(!!$pista.get(), segundos => $segundos.set(segundos), detenerGrabacion), activarAudio()]);
+    // Se canceló mientras se preparaba.
+    if (propio !== intento) return void detenerCaptura();
+
+    const comienzo = ahora() + 0.2;
+    const fin = comienzo + pasos * paso;
+    for (let i = 0; i < pasos; i++) {
+      pendientes.push(clic(comienzo + i * paso, i === 0));
+      luego(0.2 + i * paso, () => $cuenta.set(pasos - i));
+    }
+    arrancar(fin);
+    pendientes.push(silenciar);
+    // Se empieza a guardar un poco antes para no perder el primer tiempo.
+    luego(fin - ahora() - 0.15, grabar);
+    luego(fin - ahora(), () => $cuenta.set(null));
   } catch {
+    cancelarPendientes();
+    detenerCaptura();
     $grabando.set(false);
     avisar('No se pudo iniciar la grabación en este navegador.');
   }

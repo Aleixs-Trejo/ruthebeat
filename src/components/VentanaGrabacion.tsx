@@ -1,12 +1,17 @@
 import { useStore } from '@nanostores/preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { escuchar, type Audio } from '../audio/grabadora';
-import { codificarWav, limpiarNombre, moverFin, moverInicio, nombrePorDefecto, picos, queAgarra, reloj } from '../lib/grabacion';
+import { codificarWav, limpiarNombre, moverFin, moverInicio, nombrePorDefecto, picos, reloj } from '../lib/grabacion';
 import { codificarMp3 } from '../lib/mp3';
+import { mezclar, SINCRONIA_MAXIMA } from '../lib/pista';
 import { $toma, descartarToma } from '../stores/grabacion';
+import { $sincronia, cambiarSincronia } from '../stores/pista';
 import { avisar } from '../stores/toast';
+import { Deslizador, Onda } from './Onda';
 
 const BARRAS = 160;
+const MODOS = { completa: 'Completa', solo: 'Solo lo que toco', ambas: 'Ambas' };
+type Modo = keyof typeof MODOS;
 const BOTON = 'cursor-pointer rounded-md border border-black px-3 py-2 text-sm font-bold text-fondo disabled:cursor-default disabled:opacity-50';
 const FORMATOS = { mp3: 'audio/mpeg', wav: 'audio/wav' };
 
@@ -20,7 +25,15 @@ const descargar = (archivo: Blob, nombre: string) => {
 const Contenido = ({ toma }: { toma: Audio }) => {
   const duracion = toma.canales[0]!.length / toma.frecuencia;
   const porDefecto = useMemo(() => nombrePorDefecto(new Date()), [toma]);
-  const onda = useMemo(() => picos(toma.canales, BARRAS), [toma]);
+  const [modo, setModo] = useState<Modo>('completa');
+  const sincronia = useStore($sincronia);
+  const mezcla = useMemo(
+    () => toma.pista && { canales: mezclar(toma.canales, toma.pista, Math.round((sincronia / 1000) * toma.frecuencia)), frecuencia: toma.frecuencia },
+    [toma, sincronia],
+  );
+  // La onda y la escucha muestran lo que se va a guardar.
+  const audio = modo !== 'solo' && mezcla ? mezcla : toma;
+  const onda = useMemo(() => picos(audio.canales, BARRAS), [audio]);
   const [nombre, setNombre] = useState(porDefecto);
   const [inicio, setInicio] = useState(0);
   const [fin, setFin] = useState(duracion);
@@ -29,7 +42,6 @@ const Contenido = ({ toma }: { toma: Audio }) => {
   const [sonando, setSonando] = useState(false);
   const [posicion, setPosicion] = useState(0);
   const reproduccion = useRef<ReturnType<typeof escuchar>>();
-  const arrastre = useRef<'inicio' | 'fin' | 'posicion'>();
   // La línea nunca queda fuera del tramo elegido.
   const cabeza = Math.min(fin, Math.max(inicio, posicion));
   const panel = useRef<HTMLDialogElement>(null);
@@ -45,7 +57,7 @@ const Contenido = ({ toma }: { toma: Audio }) => {
   };
 
   const reproducir = (desde: number) => {
-    reproduccion.current = escuchar(toma, desde, fin, () => {
+    reproduccion.current = escuchar(audio, desde, fin, () => {
       reproduccion.current = undefined;
       setPosicion(inicio);
       setSonando(false);
@@ -90,11 +102,14 @@ const Contenido = ({ toma }: { toma: Audio }) => {
     parar();
     setEstado('guardando');
     try {
-      const tramo = toma.canales.map(c => c.subarray(Math.floor(inicio * toma.frecuencia), Math.floor(fin * toma.frecuencia)));
-      const partes = formato === 'mp3' ? await codificarMp3(tramo, toma.frecuencia) : [codificarWav(tramo, toma.frecuencia)];
       const final = limpiarNombre(nombre, porDefecto);
       setNombre(final);
-      descargar(new Blob(partes, { type: FORMATOS[formato] }), `${final}.${formato}`);
+      const archivos = modo === 'ambas' && mezcla ? [[mezcla, final], [toma, `${final}-solo`]] as const : [[audio, final]] as const;
+      for (const [origen, archivo] of archivos) {
+        const tramo = origen.canales.map(c => c.subarray(Math.floor(inicio * toma.frecuencia), Math.floor(fin * toma.frecuencia)));
+        const partes = formato === 'mp3' ? await codificarMp3(tramo, toma.frecuencia) : [codificarWav(tramo, toma.frecuencia)];
+        descargar(new Blob(partes, { type: FORMATOS[formato] }), `${archivo}.${formato}`);
+      }
       setEstado('guardado');
       avisar('Guardado. Búscalo en tus descargas.');
     } catch {
@@ -107,17 +122,6 @@ const Contenido = ({ toma }: { toma: Audio }) => {
     if (guardado || confirm('¿Descartar la grabación? No se puede recuperar.')) descartarToma();
   };
 
-  const marca = (etiqueta: string, valor: number, alCambiar: (v: number) => void) => (
-    <label class="flex items-center gap-2 text-sm">
-      <span class="w-12">{etiqueta}</span>
-      <input type="range" class="min-w-0 flex-1 accent-ambar" min="0" max={duracion} step="0.05" value={valor} aria-valuetext={`${valor.toFixed(1)} segundos`} onInput={e => cambiar(() => alCambiar(Number(e.currentTarget.value)))} />
-      <span class="w-14 text-right tabular-nums">{valor.toFixed(1)} s</span>
-    </label>
-  );
-
-  const x = (segundos: number) => (segundos / duracion) * BARRAS;
-  const porcentaje = (segundos: number) => `${(segundos / duracion) * 100}%`;
-
   const buscar = (segundos: number) => {
     const seguia = !!reproduccion.current;
     parar();
@@ -125,15 +129,8 @@ const Contenido = ({ toma }: { toma: Audio }) => {
     setPosicion(destino);
     if (seguia && destino < fin) reproducir(destino);
   };
-
-  const arrastrar = (e: PointerEvent) => {
-    const caja = (e.currentTarget as Element).getBoundingClientRect();
-    const segundos = Math.min(1, Math.max(0, (e.clientX - caja.left) / caja.width)) * duracion;
-    if (arrastre.current === 'inicio') cambiar(() => setInicio(moverInicio(segundos, fin)));
-    else if (arrastre.current === 'fin') cambiar(() => setFin(moverFin(segundos, inicio, duracion)));
-    else buscar(segundos);
-  };
-  const soltar = () => (arrastre.current = undefined);
+  const mover = (borde: 'inicio' | 'fin', v: number) =>
+    cambiar(() => (borde === 'inicio' ? setInicio(moverInicio(v, fin)) : setFin(moverFin(v, inicio, duracion))));
 
   return (
     <dialog
@@ -166,50 +163,23 @@ const Contenido = ({ toma }: { toma: Audio }) => {
             onBlur={() => !nombre.trim() && setNombre(porDefecto)}
           />
         </label>
-        <div
-          class="relative h-14 w-full shrink-0 cursor-pointer touch-none select-none [@media(min-height:500px)]:h-24"
-          onPointerDown={e => {
-            e.preventDefault();
-            e.currentTarget.setPointerCapture(e.pointerId);
-            const caja = e.currentTarget.getBoundingClientRect();
-            const enPixeles = (segundos: number) => (segundos / duracion) * caja.width;
-            arrastre.current = queAgarra(e.clientX - caja.left, e.clientY - caja.top, { inicio: enPixeles(inicio), fin: enPixeles(fin), posicion: enPixeles(cabeza) });
-            arrastrar(e);
-          }}
-          onPointerMove={e => arrastre.current && arrastrar(e)}
-          onPointerUp={soltar}
-          onPointerCancel={soltar}
-        >
-        <svg viewBox={`0 0 ${BARRAS} 40`} preserveAspectRatio="none" class="size-full rounded-md border border-black bg-fondo" aria-hidden="true">
-          {onda.map((pico, i) => (
-            <rect key={i} x={i + 0.15} width="0.7" y={20 - Math.max(0.5, pico * 19)} height={Math.max(1, pico * 38)} class="fill-turquesa" />
-          ))}
-          <rect width={x(inicio)} height="40" class="fill-black opacity-70" />
-          <rect x={x(fin)} width={BARRAS - x(fin)} height="40" class="fill-black opacity-70" />
-        </svg>
-          {/* Bordes del recorte: cada uno crece hacia dentro del tramo para no salirse de la onda. */}
-          <span aria-hidden="true" class="absolute inset-y-0 flex w-2.5 cursor-ew-resize items-center justify-center rounded-l-md bg-ambar after:h-1/3 after:w-0.5 after:bg-fondo" style={{ left: porcentaje(inicio) }} />
-          <span aria-hidden="true" class="absolute inset-y-0 flex w-2.5 -translate-x-full cursor-ew-resize items-center justify-center rounded-r-md bg-ambar after:h-1/3 after:w-0.5 after:bg-fondo" style={{ left: porcentaje(fin) }} />
-          <div
-            role="slider"
-            tabIndex={0}
-            aria-label="Posición de reproducción"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(duracion * 10) / 10}
-            aria-valuenow={Math.round(cabeza * 10) / 10}
-            aria-valuetext={`${cabeza.toFixed(1)} segundos`}
-            class="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white before:absolute before:-top-1 before:left-1/2 before:size-3.5 before:-translate-x-1/2 before:rounded-full before:border before:border-black before:bg-white"
-            style={{ left: porcentaje(cabeza) }}
-            onKeyDown={e => {
-              const paso = { ArrowLeft: -0.5, ArrowRight: 0.5, Home: -duracion, End: duracion }[e.key];
-              if (paso === undefined) return;
-              e.preventDefault();
-              buscar(cabeza + paso);
-            }}
-          />
-        </div>
-        {marca('Inicio', inicio, v => setInicio(moverInicio(v, fin)))}
-        {marca('Final', fin, v => setFin(moverFin(v, inicio, duracion)))}
+        <Onda onda={onda} duracion={duracion} tramo={{ inicio, fin }} marca={cabeza} etiqueta="Posición de reproducción" alBorde={mover} alMarca={buscar} />
+        <Deslizador etiqueta="Inicio" valor={inicio} maximo={duracion} alCambiar={v => mover('inicio', v)} />
+        <Deslizador etiqueta="Final" valor={fin} maximo={duracion} alCambiar={v => mover('fin', v)} />
+        {toma.pista && (
+          <>
+            <fieldset class="flex flex-wrap justify-center gap-3 text-sm">
+              <legend class="sr-only">Qué guardar</legend>
+              {(Object.keys(MODOS) as Modo[]).map(m => (
+                <label key={m} class="flex cursor-pointer items-center gap-1">
+                  <input type="radio" name="modo" class="accent-ambar" checked={modo === m} onChange={() => cambiar(() => setModo(m))} />
+                  {MODOS[m]}
+                </label>
+              ))}
+            </fieldset>
+            {modo !== 'solo' && <Deslizador etiqueta="Sincronía" valor={sincronia} maximo={SINCRONIA_MAXIMA} paso={5} unidad="ms" alCambiar={v => cambiar(() => cambiarSincronia(v))} />}
+          </>
+        )}
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button type="button" class={`${BOTON} bg-turquesa`} onClick={alEscuchar}>{sonando ? 'Pausar' : 'Escuchar'}</button>
           <span class="text-sm tabular-nums">Duración: {reloj(fin - inicio)}</span>
