@@ -1,6 +1,8 @@
 // Única puerta a Tone.js. Cadena: instrumento -> efectos -> volumen -> analizador -> salida.
 import * as Tone from 'tone';
+import { EFECTOS, type EstadoEfectos, type IdEfecto } from '../lib/efectos';
 import { INSTRUMENTO_INICIAL, type IdInstrumento } from '../lib/instrumentos';
+import { FABRICAS_EFECTOS, type Efecto } from './efectos';
 import { crearInstrumento, crearSintetizador, type Instrumento } from './instrumentos';
 
 const crearCadena = () => {
@@ -9,9 +11,8 @@ const crearCadena = () => {
   const volumen = new Tone.Gain();
   const analizador = new Tone.Waveform(256);
   volumen.chain(analizador, Tone.getDestination());
-  const efectos: Tone.ToneAudioNode[] = [];
   const entrada = new Tone.Gain();
-  entrada.chain(...efectos, volumen);
+  entrada.connect(volumen);
   // Suena este mientras no se elija otro.
   const instrumento: Instrumento = crearSintetizador(INSTRUMENTO_INICIAL).connect(entrada);
   return { instrumento, entrada, volumen, analizador };
@@ -21,6 +22,9 @@ const crearCadena = () => {
 let cadena: ReturnType<typeof crearCadena> | undefined;
 let nivel = 1;
 let ultimoPedido = 0;
+// Cada efecto se crea la primera vez que se enciende y solo los encendidos entran en la cadena.
+const efectos = new Map<IdEfecto, Efecto>();
+let cableado = '';
 
 const obtenerCadena = () => {
   if (!cadena) {
@@ -51,6 +55,27 @@ export const fijarInstrumento = async (id: IdInstrumento) => {
   // Se libera cuando ya terminó de apagarse la cola de las notas.
   setTimeout(() => anterior.dispose(), 3000);
   return true;
+};
+
+export const aplicarEfectos = (estado: EstadoEfectos) => {
+  const activos = EFECTOS.filter(({ id }) => estado[id].activo).map(({ id }) => {
+    const efecto = efectos.get(id) ?? FABRICAS_EFECTOS[id]();
+    efectos.set(id, efecto);
+    efecto.aplicar(estado[id].valores);
+    return { id, efecto };
+  });
+
+  const orden = activos.map(({ id }) => id).join();
+  if (orden === cableado) return;
+  cableado = orden;
+  const { entrada, volumen } = obtenerCadena();
+  entrada.disconnect();
+  efectos.forEach(({ salida }) => salida.disconnect());
+  const final = activos.reduce<Tone.ToneAudioNode>((anterior, { efecto }) => {
+    anterior.connect(efecto.entrada);
+    return efecto.salida;
+  }, entrada);
+  final.connect(volumen);
 };
 
 // El navegador solo deja arrancar el audio dentro de un gesto; en táctil, al levantar el dedo.

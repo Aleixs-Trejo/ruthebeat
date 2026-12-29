@@ -7,6 +7,7 @@ import { esDelPiano, midiDe, VISIBLES_MAX } from '../lib/piano';
 import { interpretarTecla } from '../lib/teclado';
 import { $ajustes, $cargando, $fallo, $instrumento, $octava, $sustain, $volumen, alternarDobles, alternarSustain, cambiarInstrumento, cambiarOctava, cambiarVolumen, cargarAjustes, levantar, pisarSustain, pulsar, soltarTodo } from '../stores/teclado';
 import { MapaPiano } from './MapaPiano';
+import { PanelEfectos } from './PanelEfectos';
 import { Perilla } from './Perilla';
 import { Teclas } from './Teclas';
 import { Visualizador } from './Visualizador';
@@ -40,6 +41,8 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
     const alPulsar = (e: KeyboardEvent) => {
       // En el selector las letras sirven para buscar opciones.
       if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement) return;
+      // Con el panel abierto, la barra espaciadora activa sus botones.
+      if (e.code === 'Space' && (e.target as Element).closest?.('dialog')) return;
       if (e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) pisarSustain(true);
@@ -110,7 +113,8 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
           {dobles ? '2' : '1'}
           <span class="hidden sm:inline">{dobles ? ' teclados' : ' teclado'}</span>
         </button>
-        <Perilla etiqueta="Volumen" valor={volumen} onCambio={cambiarVolumen} compacta />
+        <PanelEfectos />
+        <Perilla etiqueta="Volumen" valor={volumen} onCambio={cambiarVolumen} compacta ocultarEtiqueta />
       </header>
       <p aria-live="polite" class={`text-center text-sm text-ambar ${cargando || fallo ? 'px-2 py-1' : 'sr-only'}`}>
         {cargando ? 'Cargando instrumento...' : fallo ? 'No se pudo cargar el instrumento. Revisa tu conexión y vuelve a elegirlo.' : ''}

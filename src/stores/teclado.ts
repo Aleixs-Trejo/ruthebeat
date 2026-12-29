@@ -1,5 +1,6 @@
 import { atom } from 'nanostores';
-import { atacar, fijarInstrumento, fijarVolumen, soltar } from '../audio/motor';
+import { aplicarEfectos, atacar, fijarInstrumento, fijarVolumen, soltar } from '../audio/motor';
+import { CLAVE_EFECTOS, EFECTOS, efectosIniciales, leerEfectos, type EstadoEfectos, type IdEfecto } from '../lib/efectos';
 import { AJUSTES_INICIALES, CLAVE_AJUSTES, leerAjustes, type Ajustes } from '../lib/ajustes';
 import { CLAVE_INSTRUMENTO, INSTRUMENTO_INICIAL, leerInstrumento, type IdInstrumento } from '../lib/instrumentos';
 import { indiceDeDo, limitarInicio, limitarVisibles, nombreNota } from '../lib/piano';
@@ -15,6 +16,7 @@ export const $sustain = atom(false);
 export const $instrumento = atom<IdInstrumento>(INSTRUMENTO_INICIAL);
 export const $cargando = atom(false);
 export const $fallo = atom(false);
+export const $efectos = atom<EstadoEfectos>(efectosIniciales());
 
 // El almacenamiento puede estar bloqueado (modo privado, permisos).
 const leer = (clave: string) => {
@@ -126,7 +128,29 @@ export const cambiarInstrumento = async (valor: string) => {
   $cargando.set(false);
 };
 
+const publicarEfectos = (efectos: EstadoEfectos) => {
+  $efectos.set(efectos);
+  aplicarEfectos(efectos);
+};
+
+const guardarEfecto = (id: IdEfecto, cambio: Partial<EstadoEfectos[IdEfecto]>) => {
+  const efectos = { ...$efectos.get(), [id]: { ...$efectos.get()[id], ...cambio } };
+  publicarEfectos(efectos);
+  guardar(CLAVE_EFECTOS, JSON.stringify(efectos));
+};
+
+export const alternarEfecto = (id: IdEfecto) => guardarEfecto(id, { activo: !$efectos.get()[id].activo });
+
+export const ajustarEfecto = (id: IdEfecto, indice: number, valor: number) =>
+  // Mover una perilla enciende el efecto: apagado no se oiría nada.
+  guardarEfecto(id, { activo: true, valores: $efectos.get()[id].valores.map((v, i) => (i === indice ? limitarVolumen(valor) : v)) });
+
+// Vuelve las perillas a su valor inicial sin apagar el efecto.
+export const restablecerEfecto = (id: IdEfecto) =>
+  guardarEfecto(id, { valores: EFECTOS.find(e => e.id === id)!.controles.map(c => c.inicial) });
+
 export const cargarAjustes = () => {
+  publicarEfectos(leerEfectos(leer(CLAVE_EFECTOS)));
   void cambiarInstrumento(leer(CLAVE_INSTRUMENTO) ?? INSTRUMENTO_INICIAL);
   aplicarVolumen(leerVolumen(leer(CLAVE_VOLUMEN)));
   $ajustes.set(leerAjustes(leer(CLAVE_AJUSTES)));

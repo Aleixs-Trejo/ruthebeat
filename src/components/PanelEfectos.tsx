@@ -1,0 +1,69 @@
+import { useStore } from '@nanostores/preact';
+import { useRef } from 'preact/hooks';
+import { EFECTOS, textoControl } from '../lib/efectos';
+import { $efectos, ajustarEfecto, alternarEfecto, restablecerEfecto } from '../stores/teclado';
+import { Perilla } from './Perilla';
+
+const COLORES = {
+  distorsion: { perilla: 'text-rosa', fondo: 'bg-rosa' },
+  chorus: { perilla: 'text-turquesa', fondo: 'bg-turquesa' },
+  eco: { perilla: 'text-ambar', fondo: 'bg-ambar' },
+  reverb: { perilla: 'text-azul', fondo: 'bg-azul' },
+};
+const BOTON = 'cursor-pointer rounded-md border border-black px-2 py-1 text-sm font-bold';
+
+export const PanelEfectos = () => {
+  const efectos = useStore($efectos);
+  const panel = useRef<HTMLDialogElement>(null);
+  const encendidos = EFECTOS.filter(({ id }) => efectos[id].activo).length;
+
+  return (
+    <>
+      <button type="button" class={`${BOTON} whitespace-nowrap py-2 text-fondo ${encendidos ? 'bg-ambar' : 'bg-tecla-clara'}`} aria-haspopup="dialog" onClick={() => panel.current!.showModal()}>
+        FX{encendidos > 0 && ` ${encendidos}`}
+        <span class="sr-only"> efectos</span>
+      </button>
+      <dialog
+        ref={panel}
+        aria-label="Efectos"
+        class="m-auto max-h-[96dvh] w-[96vw] max-w-3xl overflow-y-auto rounded-xl border border-black bg-panel p-2 text-white backdrop:bg-black/60"
+        // Un clic en el fondo (fuera del contenido) cierra el panel.
+        onClick={e => e.target === e.currentTarget && e.currentTarget.close()}
+      >
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {EFECTOS.map(({ id, nombre, controles }) => {
+            const { activo, valores } = efectos[id];
+            const perilla = (i: number) => (
+              <Perilla
+                etiqueta={controles[i]!.etiqueta}
+                texto={textoControl(valores[i]!, controles[i]!)}
+                valor={valores[i]!}
+                color={activo ? COLORES[id].perilla : 'text-white/40'}
+                compacta
+                onCambio={valor => ajustarEfecto(id, i, valor)}
+              />
+            );
+            return (
+              <section key={id} class="flex flex-col items-center gap-1 rounded-lg border border-black bg-fondo p-2">
+                <button type="button" class={`${BOTON} w-full ${activo ? `${COLORES[id].fondo} text-fondo` : 'bg-panel text-white'}`} aria-pressed={activo} onClick={() => alternarEfecto(id)}>
+                  {nombre}
+                </button>
+                <div class="grid w-full grid-cols-2 justify-items-center">
+                  {perilla(0)}
+                  {perilla(1)}
+                </div>
+                {perilla(2)}
+                <button type="button" class="cursor-pointer text-xs underline" aria-label={`Restablecer ${nombre}`} onClick={() => restablecerEfecto(id)}>
+                  Restablecer
+                </button>
+              </section>
+            );
+          })}
+        </div>
+        <button type="button" class={`${BOTON} mt-2 w-full bg-tecla-clara text-fondo`} onClick={() => panel.current!.close()}>
+          Cerrar
+        </button>
+      </dialog>
+    </>
+  );
+};
