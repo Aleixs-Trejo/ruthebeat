@@ -13,6 +13,6 @@ const { href, img, titulo, color } = Astro.props;
 ---
 
 <a href={href} class="group flex w-full flex-col items-center gap-3 rounded-xl border border-black bg-panel p-4 transition-transform hover:-translate-y-1">
-  <Image src={img} alt="" class="aspect-square h-auto w-full max-w-80 object-cover transition-transform group-hover:scale-104" />
+  <Image src={img} alt="" loading="eager" fetchpriority="high" class="aspect-square h-auto w-full max-w-80 object-cover transition-transform group-hover:scale-104" />
   <h2 class:list={['w-full rounded-md border border-black py-2 text-center text-2xl font-bold text-fondo', color]}>{titulo}</h2>
 </a>

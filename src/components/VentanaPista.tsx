@@ -1,11 +1,18 @@
 import { useStore } from '@nanostores/preact';
+import { ArrowLeftFromLine, ArrowRightFromLine, AudioLines, Metronome, Pause, Play, Pointer, Repeat, ScanSearch, Scissors, SlidersHorizontal, Timer, Trash, Upload, Volume2, X } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { reloj } from '../lib/grabacion';
 import { bpmDeToques, limitarBpm, SINCRONIA_MAXIMA } from '../lib/pista';
 import { $bpm, $cargandoPista, $detectando, $metronomo, $pista, $posicion, $repetir, $sincronia, $sonando, $tramo, $volumenPista, alternarMetronomo, buscar, cambiarBpm, cambiarRepetir, cambiarSincronia, cambiarVolumenPista, cargarPista, detectarBpm, detenerPista, moverTramo, posicionActual, quitarPista, reproducir } from '../stores/pista';
+import { BOTON, BOTON_ICONO, VENTANA } from './estilos';
 import { Deslizador, Onda } from './Onda';
+import { Pestanas } from './Pestanas';
 
-const BOTON = 'cursor-pointer rounded-md border border-black px-3 py-2 text-sm font-bold text-fondo';
+const PESTANAS = [
+  { id: 'recorte' as const, nombre: 'Recorte', Icono: Scissors },
+  { id: 'ritmo' as const, nombre: 'Ritmo', Icono: Timer },
+  { id: 'mezcla' as const, nombre: 'Mezcla', Icono: SlidersHorizontal },
+];
 
 export const BotonPista = () => {
   const panel = useRef<HTMLDialogElement>(null);
@@ -22,6 +29,7 @@ export const BotonPista = () => {
   const sonando = useStore($sonando);
   const metronomo = useStore($metronomo);
   const toques = useRef<number[]>([]);
+  const [activa, setActiva] = useState<'recorte' | 'ritmo' | 'mezcla'>('recorte');
   // Lo que se está escribiendo; null cuando el campo no tiene el foco.
   const [texto, setTexto] = useState<string | null>(null);
 
@@ -43,16 +51,63 @@ export const BotonPista = () => {
     if (calculado) cambiarBpm(calculado);
   };
 
+  const pestana = pista ? activa : 'ritmo';
+
+  const ritmo = (
+    <>
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <label class="flex items-center gap-2 text-sm font-bold">
+          BPM
+          <input
+            type="number"
+            inputMode="decimal"
+            step="any"
+            name="bpm"
+            autoComplete="off"
+            class="min-h-10 w-24 rounded-md border border-black bg-tecla-clara px-2 text-base text-fondo tabular-nums"
+            placeholder="120"
+            value={texto ?? bpm ?? ''}
+            onFocus={e => setTexto(e.currentTarget.value)}
+            onInput={e => setTexto(e.currentTarget.value)}
+            onBlur={() => {
+              cambiarBpm(limitarBpm(Number(texto)));
+              setTexto(null);
+            }}
+            onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+        </label>
+        <button type="button" class={`${BOTON_ICONO} bg-tecla-clara font-bold text-fondo`} aria-label="Reducir BPM a la mitad" title="Mitad" disabled={!bpm} onClick={() => cambiarBpm(limitarBpm(bpm! / 2))}>÷2</button>
+        <button type="button" class={`${BOTON_ICONO} bg-tecla-clara font-bold text-fondo`} aria-label="Duplicar BPM" title="Doble" disabled={!bpm} onClick={() => cambiarBpm(limitarBpm(bpm! * 2))}>x2</button>
+        <button type="button" class={`${BOTON_ICONO} ${metronomo ? 'bg-turquesa' : 'bg-tecla-clara'} text-fondo`} aria-label="Metrónomo" title="Metrónomo" aria-pressed={metronomo} disabled={!bpm} onClick={alternarMetronomo}>
+          <Metronome aria-hidden="true" size={20} />
+        </button>
+      </div>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button type="button" class={`${BOTON} bg-rosa text-fondo`} title="Toca al ritmo de la canción" onPointerDown={marcar} onClick={e => e.detail === 0 && marcar()}>
+          <Pointer aria-hidden="true" size={18} />
+          Marcar
+        </button>
+        {pista && (
+          <button type="button" class={`${BOTON} bg-ambar text-fondo`} disabled={detectando} onClick={() => detectarBpm()}>
+            <ScanSearch aria-hidden="true" size={18} />
+            {detectando ? 'Detectando…' : 'Detectar'}
+          </button>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <>
-      <button type="button" class={`${BOTON} shrink-0 ${pista ? 'bg-azul' : 'bg-tecla-clara'}`} aria-haspopup="dialog" onClick={() => panel.current!.showModal()}>
-        Pista
+      <button type="button" class={`${BOTON_ICONO} ${pista ? 'bg-azul' : 'bg-tecla-clara'} text-fondo`} aria-label="Pista base" title="Pista base" aria-haspopup="dialog" onClick={() => panel.current!.showModal()}>
+        <AudioLines aria-hidden="true" size={20} />
       </button>
-      <dialog ref={panel} aria-label="Pista base" class="m-auto max-h-[96dvh] w-[96vw] max-w-xl overflow-y-auto rounded-xl border border-black bg-panel p-2 text-white backdrop:bg-black/60">
+      <dialog ref={panel} aria-label="Pista base" class={VENTANA}>
         <div class="flex flex-col gap-2">
           <div class="flex items-center gap-2">
-            <label class={`${BOTON} shrink-0 bg-ambar focus-within:outline-2 focus-within:outline-white`}>
-              {pista ? 'Cambiar' : 'Cargar MP3, MP4 o WAV'}
+            <label class={`${BOTON} bg-ambar text-fondo focus-within:outline-2 focus-within:outline-white`} title="Cargar MP3, MP4 o WAV">
+              <Upload aria-hidden="true" size={18} />
+              <span class={pista ? 'sr-only' : ''}>Cargar canción</span>
               <input
                 type="file"
                 class="sr-only"
@@ -67,69 +122,47 @@ export const BotonPista = () => {
               />
             </label>
             <p aria-live="polite" class="min-w-0 flex-1 truncate text-sm">
-              {cargando ? 'Cargando...' : pista ? `${pista.nombre} (${reloj(pista.buffer.duration)})` : 'Sin pista'}
+              {cargando ? 'Cargando…' : pista ? `${pista.nombre} (${reloj(pista.buffer.duration)})` : ''}
             </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <label class="flex items-center gap-2 text-sm">
-              BPM
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                class="w-24 rounded-md border border-black bg-tecla-clara px-2 py-1 text-base text-fondo"
-                placeholder="--"
-                value={texto ?? bpm ?? ''}
-                onFocus={e => setTexto(e.currentTarget.value)}
-                onInput={e => setTexto(e.currentTarget.value)}
-                onBlur={() => {
-                  cambiarBpm(limitarBpm(Number(texto)));
-                  setTexto(null);
-                }}
-                onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-              />
-            </label>
-            <button type="button" class={`${BOTON} bg-rosa`} onPointerDown={marcar} onClick={e => e.detail === 0 && marcar()}>
-              Marcar ritmo
-            </button>
-            {pista && (
-              <button type="button" class={`${BOTON} bg-ambar disabled:opacity-50`} disabled={detectando} onClick={() => detectarBpm()}>
-                {detectando ? 'Detectando...' : 'Detectar'}
-              </button>
-            )}
-            {/* La detección a veces da el doble o la mitad. */}
-            {[['x2', 2], ['÷2', 0.5]].map(([texto, factor]) => (
-              <button key={texto} type="button" class={`${BOTON} bg-tecla-clara disabled:opacity-50`} aria-label={factor === 2 ? 'Duplicar BPM' : 'Reducir BPM a la mitad'} disabled={!bpm} onClick={() => cambiarBpm(limitarBpm(bpm! * (factor as number)))}>
-                {texto}
-              </button>
-            ))}
-            <button type="button" class={`${BOTON} ml-auto ${metronomo ? 'bg-turquesa' : 'bg-tecla-clara'} disabled:opacity-50`} aria-pressed={metronomo} disabled={!bpm} onClick={alternarMetronomo}>
-              Metrónomo
+            <button type="button" class={`${BOTON_ICONO} bg-tecla-clara text-fondo`} aria-label="Cerrar" title="Cerrar" onClick={() => panel.current!.close()}>
+              <X aria-hidden="true" size={20} />
             </button>
           </div>
-          {pista && (
-            <>
-              <Onda onda={pista.onda} duracion={pista.buffer.duration} tramo={tramo} marca={cabeza} etiqueta="Posición de reproducción" alBorde={moverTramo} alMarca={buscar} />
-              <Deslizador etiqueta="Inicio" valor={tramo.inicio} maximo={pista.buffer.duration} paso={0.01} alCambiar={v => moverTramo('inicio', v)} />
-              <Deslizador etiqueta="Final" valor={tramo.fin} maximo={pista.buffer.duration} alCambiar={v => moverTramo('fin', v)} />
-              <p class="text-center text-sm">El inicio marca el primer tiempo.</p>
-              <label class="flex items-center gap-2 text-sm">
-                <input type="checkbox" class="accent-ambar" checked={repetir} onChange={e => cambiarRepetir(e.currentTarget.checked)} />
-                Repetir el tramo
-              </label>
-              <Deslizador etiqueta="Volumen" valor={volumen} maximo={100} paso={1} unidad="%" alCambiar={cambiarVolumenPista} />
-              <Deslizador etiqueta="Sincronía" valor={sincronia} maximo={SINCRONIA_MAXIMA} paso={5} unidad="ms" alCambiar={cambiarSincronia} />
-            </>
+          {pista && <Onda onda={pista.onda} duracion={pista.buffer.duration} tramo={tramo} marca={cabeza} etiqueta="Posición de reproducción" alBorde={moverTramo} alMarca={buscar} />}
+          {pista ? (
+            <Pestanas etiqueta="Ajustes de la pista" pestanas={PESTANAS} activa={pestana} alCambiar={setActiva}>
+              {pestana === 'recorte' && (
+                <>
+                  <Deslizador etiqueta="Inicio (primer tiempo)" Icono={ArrowRightFromLine} valor={tramo.inicio} maximo={pista.buffer.duration} paso={0.01} alCambiar={v => moverTramo('inicio', v)} />
+                  <Deslizador etiqueta="Final" Icono={ArrowLeftFromLine} valor={tramo.fin} maximo={pista.buffer.duration} alCambiar={v => moverTramo('fin', v)} />
+                  <div class="flex justify-center gap-2">
+                    <button type="button" class={`${BOTON} ${repetir ? 'bg-turquesa' : 'bg-tecla-clara'} text-fondo`} aria-pressed={repetir} onClick={() => cambiarRepetir(!repetir)}>
+                      <Repeat aria-hidden="true" size={18} />
+                      Repetir
+                    </button>
+                    <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} onClick={quitarPista}>
+                      <Trash aria-hidden="true" size={18} />
+                      Quitar pista
+                    </button>
+                  </div>
+                </>
+              )}
+              {pestana === 'ritmo' && ritmo}
+              {pestana === 'mezcla' && (
+                <>
+                  <Deslizador etiqueta="Volumen de la pista" Icono={Volume2} valor={volumen} maximo={100} paso={1} unidad="%" alCambiar={cambiarVolumenPista} />
+                  <Deslizador etiqueta="Sincronía" valor={sincronia} maximo={SINCRONIA_MAXIMA} paso={5} unidad="ms" alCambiar={cambiarSincronia} />
+                </>
+              )}
+            </Pestanas>
+          ) : (
+            ritmo
           )}
-          <div class="flex gap-2">
-            <button type="button" class={`${BOTON} flex-1 bg-turquesa disabled:opacity-50`} disabled={!pista && !bpm} onClick={sonando ? detenerPista : reproducir}>
-              {sonando ? 'Pausar' : 'Escuchar'}
+          {(pista || bpm) && (
+            <button type="button" class={`${BOTON} w-full bg-turquesa text-fondo`} aria-label={sonando ? 'Pausar' : 'Escuchar'} title={sonando ? 'Pausar' : 'Escuchar'} onClick={sonando ? detenerPista : reproducir}>
+              {sonando ? <Pause aria-hidden="true" size={20} /> : <Play aria-hidden="true" size={20} />}
             </button>
-            {pista && (
-              <button type="button" class={`${BOTON} flex-1 bg-tecla-clara`} onClick={quitarPista}>Quitar pista</button>
-            )}
-            <button type="button" class={`${BOTON} flex-1 bg-rosa`} onClick={() => panel.current!.close()}>Cerrar</button>
-          </div>
+          )}
         </div>
       </dialog>
     </>
@@ -141,29 +174,25 @@ export const BotonesTransporte = () => {
   const sonando = useStore($sonando);
   const bpm = useStore($bpm);
   const metronomo = useStore($metronomo);
-  const clase = 'flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md border border-black text-fondo';
-
   return (
     <>
       {pista && (
         <button
           type="button"
-          class={`${clase} bg-turquesa`}
+          class={`${BOTON_ICONO} bg-turquesa text-fondo`}
           aria-label={sonando ? 'Pausar pista' : 'Reproducir pista'}
           onClick={e => {
             (sonando ? detenerPista : reproducir)();
             e.currentTarget.blur();
           }}
         >
-          <svg aria-hidden="true" viewBox="0 0 16 16" class="size-4 fill-current">
-            {sonando ? <path d="M4 3h3v10H4zM9 3h3v10H9z" /> : <path d="M4 2l10 6-10 6z" />}
-          </svg>
+          {sonando ? <Pause aria-hidden="true" size={20} /> : <Play aria-hidden="true" size={20} />}
         </button>
       )}
       {bpm && (
         <button
           type="button"
-          class={`${clase} ${metronomo ? 'bg-ambar' : 'bg-tecla-clara'}`}
+          class={`${BOTON_ICONO} ${metronomo ? 'bg-ambar' : 'bg-tecla-clara'} text-fondo`}
           aria-label="Metrónomo"
           aria-pressed={metronomo}
           onClick={e => {
@@ -171,9 +200,7 @@ export const BotonesTransporte = () => {
             e.currentTarget.blur();
           }}
         >
-          <svg aria-hidden="true" viewBox="0 0 16 16" class="size-5 fill-none stroke-current stroke-[1.5]">
-            <path d="M5 2h6l2 12H3zM8 10l4-6M4 10h8" />
-          </svg>
+          <Metronome aria-hidden="true" size={20} />
         </button>
       )}
     </>

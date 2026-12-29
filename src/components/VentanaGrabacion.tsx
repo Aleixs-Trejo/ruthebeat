@@ -1,4 +1,5 @@
 import { useStore } from '@nanostores/preact';
+import { ArrowLeftFromLine, ArrowRightFromLine, Clock, Download, FileMusic, Pause, Play, Scissors, Share2, Trash, X } from 'lucide-preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { escuchar, type Audio } from '../audio/grabadora';
 import { codificarWav, limpiarNombre, moverFin, moverInicio, nombrePorDefecto, picos, reloj } from '../lib/grabacion';
@@ -7,12 +8,17 @@ import { mezclar, SINCRONIA_MAXIMA } from '../lib/pista';
 import { $toma, descartarToma } from '../stores/grabacion';
 import { $sincronia, cambiarSincronia } from '../stores/pista';
 import { avisar } from '../stores/toast';
+import { BOTON, BOTON_ICONO, VENTANA } from './estilos';
 import { Deslizador, Onda } from './Onda';
+import { Pestanas } from './Pestanas';
 
 const BARRAS = 160;
 const MODOS = { completa: 'Completa', solo: 'Solo lo que toco', ambas: 'Ambas' };
 type Modo = keyof typeof MODOS;
-const BOTON = 'cursor-pointer rounded-md border border-black px-3 py-2 text-sm font-bold text-fondo disabled:cursor-default disabled:opacity-50';
+const PESTANAS = [
+  { id: 'recorte' as const, nombre: 'Recorte', Icono: Scissors },
+  { id: 'exportar' as const, nombre: 'Exportar', Icono: Share2 },
+];
 const FORMATOS = { mp3: 'audio/mpeg', wav: 'audio/wav' };
 
 const descargar = (archivo: Blob, nombre: string) => {
@@ -25,6 +31,7 @@ const descargar = (archivo: Blob, nombre: string) => {
 const Contenido = ({ toma }: { toma: Audio }) => {
   const duracion = toma.canales[0]!.length / toma.frecuencia;
   const porDefecto = useMemo(() => nombrePorDefecto(new Date()), [toma]);
+  const [activa, setActiva] = useState<'recorte' | 'exportar'>('recorte');
   const [modo, setModo] = useState<Modo>('completa');
   const sincronia = useStore($sincronia);
   const mezcla = useMemo(
@@ -136,24 +143,28 @@ const Contenido = ({ toma }: { toma: Audio }) => {
     <dialog
       ref={panel}
       aria-label="Guardar grabación"
-      class="m-auto max-h-[96dvh] w-[96vw] max-w-xl overflow-y-auto rounded-xl border border-black bg-panel p-6 text-white backdrop:bg-black/60"
+      class={VENTANA}
       onCancel={e => {
         e.preventDefault();
         cerrar();
       }}
     >
       <form
-        class="flex flex-col gap-3"
+        class="flex flex-col gap-2"
         onSubmit={e => {
           e.preventDefault();
           guardar();
         }}
       >
-        <label class="flex items-center gap-2 text-sm">
-          Nombre
+        <label class="flex items-center gap-2 text-sm" title="Nombre del archivo">
+          <FileMusic aria-hidden="true" size={20} class="shrink-0" />
+          <span class="sr-only">Nombre del archivo</span>
           <input
             type="text"
-            class="min-w-0 flex-1 rounded-md border border-black bg-tecla-clara px-2 py-1 text-base text-fondo"
+            name="archivo"
+            autoComplete="off"
+            spellcheck={false}
+            class="min-h-10 min-w-0 flex-1 rounded-md border border-black bg-tecla-clara px-2 text-base text-fondo"
             maxLength={100}
             value={nombre}
             onInput={e => {
@@ -164,38 +175,55 @@ const Contenido = ({ toma }: { toma: Audio }) => {
           />
         </label>
         <Onda onda={onda} duracion={duracion} tramo={{ inicio, fin }} marca={cabeza} etiqueta="Posición de reproducción" alBorde={mover} alMarca={buscar} />
-        <Deslizador etiqueta="Inicio" valor={inicio} maximo={duracion} alCambiar={v => mover('inicio', v)} />
-        <Deslizador etiqueta="Final" valor={fin} maximo={duracion} alCambiar={v => mover('fin', v)} />
-        {toma.pista && (
-          <>
-            <fieldset class="flex flex-wrap justify-center gap-3 text-sm">
-              <legend class="sr-only">Qué guardar</legend>
-              {(Object.keys(MODOS) as Modo[]).map(m => (
-                <label key={m} class="flex cursor-pointer items-center gap-1">
-                  <input type="radio" name="modo" class="accent-ambar" checked={modo === m} onChange={() => cambiar(() => setModo(m))} />
-                  {MODOS[m]}
-                </label>
-              ))}
-            </fieldset>
-            {modo !== 'solo' && <Deslizador etiqueta="Sincronía" valor={sincronia} maximo={SINCRONIA_MAXIMA} paso={5} unidad="ms" alCambiar={v => cambiar(() => cambiarSincronia(v))} />}
-          </>
-        )}
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" class={`${BOTON} bg-turquesa`} onClick={alEscuchar}>{sonando ? 'Pausar' : 'Escuchar'}</button>
-          <span class="text-sm tabular-nums">Duración: {reloj(fin - inicio)}</span>
-          <fieldset class="flex gap-3 text-sm">
-            <legend class="sr-only">Formato</legend>
-            {(['mp3', 'wav'] as const).map(f => (
-              <label key={f} class="flex cursor-pointer items-center gap-1">
-                <input type="radio" name="formato" class="accent-ambar" checked={formato === f} onChange={() => cambiar(() => setFormato(f))} />
-                {f.toUpperCase()}
-              </label>
-            ))}
-          </fieldset>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" class={`${BOTON} bg-tecla-clara`} onClick={cerrar}>{guardado ? 'Cerrar' : 'Descartar'}</button>
-          <button type="submit" class={`${BOTON} bg-rosa`} disabled={estado === 'guardando'}>{estado === 'guardando' ? 'Preparando...' : 'Guardar'}</button>
+        <Pestanas etiqueta="Ajustes de la grabación" pestanas={PESTANAS} activa={activa} alCambiar={setActiva}>
+          {activa === 'recorte' ? (
+            <>
+              <Deslizador etiqueta="Inicio" Icono={ArrowRightFromLine} valor={inicio} maximo={duracion} alCambiar={v => mover('inicio', v)} />
+              <Deslizador etiqueta="Final" Icono={ArrowLeftFromLine} valor={fin} maximo={duracion} alCambiar={v => mover('fin', v)} />
+            </>
+          ) : (
+            <>
+              {toma.pista && (
+                <fieldset class="flex flex-wrap justify-center gap-x-4 text-sm">
+                  <legend class="sr-only">Qué guardar</legend>
+                  {(Object.keys(MODOS) as Modo[]).map(m => (
+                    <label key={m} class="flex min-h-8 cursor-pointer items-center gap-1">
+                      <input type="radio" name="modo" class="accent-ambar" checked={modo === m} onChange={() => cambiar(() => setModo(m))} />
+                      {MODOS[m]}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              <fieldset class="flex justify-center gap-4 text-sm">
+                <legend class="sr-only">Formato</legend>
+                {(['mp3', 'wav'] as const).map(f => (
+                  <label key={f} class="flex min-h-8 cursor-pointer items-center gap-1">
+                    <input type="radio" name="formato" class="accent-ambar" checked={formato === f} onChange={() => cambiar(() => setFormato(f))} />
+                    {f.toUpperCase()}
+                  </label>
+                ))}
+              </fieldset>
+              {toma.pista && modo !== 'solo' && <Deslizador etiqueta="Sincronía" valor={sincronia} maximo={SINCRONIA_MAXIMA} paso={5} unidad="ms" alCambiar={v => cambiar(() => cambiarSincronia(v))} />}
+            </>
+          )}
+        </Pestanas>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class={`${BOTON_ICONO} bg-turquesa text-fondo`} aria-label={sonando ? 'Pausar' : 'Escuchar'} title={sonando ? 'Pausar' : 'Escuchar'} onClick={alEscuchar}>
+            {sonando ? <Pause aria-hidden="true" size={20} /> : <Play aria-hidden="true" size={20} />}
+          </button>
+          <span class="mr-auto flex items-center gap-1 text-sm tabular-nums" title="Duración">
+            <Clock aria-hidden="true" size={16} />
+            <span class="sr-only">Duración:</span>
+            {reloj(fin - inicio)}
+          </span>
+          <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} onClick={cerrar}>
+            {guardado ? <X aria-hidden="true" size={18} /> : <Trash aria-hidden="true" size={18} />}
+            {guardado ? 'Cerrar' : 'Descartar'}
+          </button>
+          <button type="submit" class={`${BOTON} bg-rosa text-fondo`} disabled={estado === 'guardando'}>
+            <Download aria-hidden="true" size={18} />
+            {estado === 'guardando' ? 'Preparando…' : 'Guardar'}
+          </button>
         </div>
       </form>
     </dialog>

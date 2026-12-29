@@ -1,7 +1,9 @@
 import { useStore } from '@nanostores/preact';
+import { RotateCcw, Sparkles, X } from 'lucide-preact';
 import { useRef } from 'preact/hooks';
 import { EFECTOS, textoControl } from '../lib/efectos';
 import { $efectos, ajustarEfecto, alternarEfecto, restablecerEfecto } from '../stores/teclado';
+import { BOTON, BOTON_ICONO } from './estilos';
 import { Perilla } from './Perilla';
 
 const COLORES = {
@@ -10,7 +12,6 @@ const COLORES = {
   eco: { perilla: 'text-ambar', fondo: 'bg-ambar' },
   reverb: { perilla: 'text-azul', fondo: 'bg-azul' },
 };
-const BOTON = 'cursor-pointer rounded-md border border-black px-2 py-1 text-sm font-bold';
 
 export const PanelEfectos = () => {
   const efectos = useStore($efectos);
@@ -19,9 +20,9 @@ export const PanelEfectos = () => {
 
   return (
     <>
-      <button type="button" class={`${BOTON} whitespace-nowrap py-2 text-fondo ${encendidos ? 'bg-ambar' : 'bg-tecla-clara'}`} aria-haspopup="dialog" onClick={() => panel.current!.showModal()}>
-        FX{encendidos > 0 && ` ${encendidos}`}
-        <span class="sr-only"> efectos</span>
+      <button type="button" class={`${BOTON_ICONO} text-fondo ${encendidos ? 'bg-ambar' : 'bg-tecla-clara'}`} aria-label={encendidos ? `Efectos, ${encendidos} encendidos` : 'Efectos'} title="Efectos" aria-haspopup="dialog" onClick={() => panel.current!.showModal()}>
+        <Sparkles aria-hidden="true" size={20} />
+        {encendidos > 0 && <span aria-hidden="true" class="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-rosa text-[0.65rem] font-bold">{encendidos}</span>}
       </button>
       <dialog
         ref={panel}
@@ -30,6 +31,15 @@ export const PanelEfectos = () => {
         // Un clic en el fondo (fuera del contenido) cierra el panel.
         onClick={e => e.target === e.currentTarget && e.currentTarget.close()}
       >
+        <div class="mb-2 flex items-center justify-between">
+          <h2 class="flex items-center gap-2 font-bold">
+            <Sparkles aria-hidden="true" size={18} />
+            Efectos
+          </h2>
+          <button type="button" class={`${BOTON_ICONO} bg-tecla-clara text-fondo`} aria-label="Cerrar" title="Cerrar" onClick={() => panel.current!.close()}>
+            <X aria-hidden="true" size={20} />
+          </button>
+        </div>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {EFECTOS.map(({ id, nombre, controles }) => {
             const { activo, valores } = efectos[id];
@@ -53,16 +63,13 @@ export const PanelEfectos = () => {
                   {perilla(1)}
                 </div>
                 {perilla(2)}
-                <button type="button" class="cursor-pointer text-xs underline" aria-label={`Restablecer ${nombre}`} onClick={() => restablecerEfecto(id)}>
-                  Restablecer
+                <button type="button" class="flex size-8 cursor-pointer items-center justify-center rounded-md text-white/70 hover:text-white" aria-label={`Restablecer ${nombre}`} title="Restablecer" onClick={() => restablecerEfecto(id)}>
+                  <RotateCcw aria-hidden="true" size={16} />
                 </button>
               </section>
             );
           })}
         </div>
-        <button type="button" class={`${BOTON} mt-2 w-full bg-tecla-clara text-fondo`} onClick={() => panel.current!.close()}>
-          Cerrar
-        </button>
       </dialog>
     </>
   );

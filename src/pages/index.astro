@@ -11,20 +11,21 @@ const instrumentos = [
 ];
 ---
 
-<Layout>
+<Layout titulo="Are U Beat? | Instrumentos musicales en tu navegador" descripcion="Toca el teclado, graba sobre tus canciones con metrónomo y guarda tu música en MP3 o WAV, gratis y sin crear una cuenta.">
   <script is:inline define:vars={{ base }}>
     // Enlaces de la versión anterior (/#/keyboard).
     const antigua = location.hash.match(/^#\/(keyboard|drums)\/?$/);
     if (antigua) location.replace(`${base}${antigua[1]}/`);
   </script>
-  <main class="mx-auto flex w-[90%] max-w-4xl flex-col gap-10 py-8">
+  <div class="mx-auto flex w-[90%] max-w-4xl flex-col gap-10 py-8">
     <header class="flex flex-col items-center gap-3 text-center">
-      <h1 class="text-4xl font-bold sm:text-5xl"><span class="text-turquesa">Are U</span> <span class="text-rosa">Beat?</span></h1>
+      <h1 class="text-4xl font-bold text-balance sm:text-5xl" translate="no"><span class="text-turquesa">Are U</span> <span class="text-rosa">Beat?</span></h1>
       <p class="text-sm text-white/70">
         Una colección de instrumentos musicales creada por{' '}
         <a href="https://github.com/Aleixs-Trejo/" target="_blank" rel="noopener noreferrer" class="font-bold text-ambar">Alesis</a>
       </p>
     </header>
+    <main>
     <ul class="grid gap-6 sm:grid-cols-2">
       {instrumentos.map(instrumento => (
         <li class="flex">
@@ -32,10 +33,11 @@ const instrumentos = [
         </li>
       ))}
     </ul>
+    </main>
     <footer class="text-center text-xs text-white/60">
       Muestras de audio: piano Salamander de Alexander Holm; guitarra y chelo de{' '}
       <a href="https://github.com/nbrosowsky/tonejs-instruments" target="_blank" rel="noopener noreferrer" class="underline">tonejs-instruments</a>.
       Licencia <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer" class="underline">CC BY 3.0</a>.
     </footer>
-  </main>
+  </div>
 </Layout>

@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-preact';
 import { useRef } from 'preact/hooks';
 import { queAgarra } from '../lib/grabacion';
 
@@ -87,9 +88,16 @@ export const Onda = ({ onda, duracion, tramo, marca, etiqueta, paso = 0.5, alBor
   );
 };
 
-export const Deslizador = ({ etiqueta, valor, maximo, paso = 0.05, unidad = 's', alCambiar }: { etiqueta: string; valor: number; maximo: number; paso?: number; unidad?: string; alCambiar: (valor: number) => void }) => (
-  <label class="flex items-center gap-2 text-sm">
-    <span class="w-20 shrink-0">{etiqueta}</span>
+export const Deslizador = ({ etiqueta, Icono, valor, maximo, paso = 0.05, unidad = 's', alCambiar }: { etiqueta: string; Icono?: LucideIcon; valor: number; maximo: number; paso?: number; unidad?: string; alCambiar: (valor: number) => void }) => (
+  <label class="flex min-h-8 items-center gap-2 text-sm" title={etiqueta}>
+    {Icono ? (
+      <>
+        <Icono aria-hidden="true" size={18} class="shrink-0" />
+        <span class="sr-only">{etiqueta}</span>
+      </>
+    ) : (
+      <span class="w-20 shrink-0">{etiqueta}</span>
+    )}
     <input type="range" class="min-w-0 flex-1 accent-ambar" min="0" max={maximo} step={paso} value={valor} aria-valuetext={`${valor} ${unidad}`} onInput={e => alCambiar(Number(e.currentTarget.value))} />
     <span class="w-16 shrink-0 text-right tabular-nums">{unidad === 's' ? valor.toFixed(1) : valor} {unidad}</span>
   </label>

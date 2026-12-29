@@ -1,4 +1,5 @@
 import { useStore } from '@nanostores/preact';
+import { Infinity, RotateCw, Rows2, Square } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { activarAudio } from '../audio/motor';
@@ -9,6 +10,7 @@ import { $ajustes, $cargando, $fallo, $instrumento, $octava, $sustain, $volumen,
 import { $cuenta, $toma } from '../stores/grabacion';
 import { cargarSincronia, silenciar } from '../stores/pista';
 import { BotonGrabar } from './BotonGrabar';
+import { BOTON_ICONO } from './estilos';
 import { MapaPiano } from './MapaPiano';
 import { PanelEfectos } from './PanelEfectos';
 import { Toaster } from './Toaster';
@@ -20,7 +22,6 @@ import { Visualizador } from './Visualizador';
 
 // En vertical las teclas quedarían demasiado angostas con más.
 const VISIBLES_MAX_VERTICAL = 9;
-const BOTON = 'cursor-pointer whitespace-nowrap rounded-md border border-black px-2 py-2 md:px-3 text-sm font-bold text-fondo';
 
 export default function Teclado({ children }: { children?: ComponentChildren }) {
   const { dobles, teclados } = useStore($ajustes);
@@ -99,45 +100,52 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
 
   return (
     <>
-      <header class="flex flex-wrap items-center gap-1.5 md:gap-2 border-b border-black bg-panel px-2 py-1">
-        {children}
+      <header class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-black bg-panel px-2 py-1">
+        <nav aria-label="Navegación">{children}</nav>
         <div class="hidden min-w-0 flex-1 md:block portrait:hidden">
           <Visualizador />
         </div>
-        <BotonGrabar />
-        <BotonesTransporte />
-        <BotonPista />
-        <select
-          aria-label="Instrumento"
-          class="min-w-0 flex-1 basis-24 cursor-pointer rounded-md md:flex-none md:basis-auto portrait:min-w-32 portrait:flex-1 border border-black bg-turquesa px-2 py-2 text-sm font-bold text-fondo"
-          value={instrumento}
-          onChange={e => {
-            cambiarInstrumento(e.currentTarget.value);
-            // Devuelve las letras al teclado musical.
-            e.currentTarget.blur();
-          }}
-        >
-          {INSTRUMENTOS.map(({ id, nombre }) => (
-            <option key={id} value={id}>{nombre}</option>
-          ))}
-        </select>
-        <button type="button" class={`${BOTON} ${sustain ? 'bg-turquesa' : 'bg-tecla-clara'}`} aria-pressed={sustain} onClick={alternarSustain}>
-          Sustain
-        </button>
-        <button type="button" class={`${BOTON} bg-rosa portrait:hidden`} aria-label={dobles ? 'Usar un teclado' : 'Usar dos teclados'} onClick={alternarDobles}>
-          {dobles ? '2' : '1'}
-          <span class="hidden md:inline">{dobles ? ' teclados' : ' teclado'}</span>
-        </button>
-        <PanelEfectos />
-        <Perilla etiqueta="Volumen" valor={volumen} onCambio={cambiarVolumen} compacta ocultarEtiqueta />
+        <div role="group" aria-label="Grabación y pista" class="flex items-center gap-1 rounded-lg bg-fondo p-0.5">
+          <BotonGrabar />
+          <BotonPista />
+          <BotonesTransporte />
+        </div>
+        <div role="group" aria-label="Sonido" class="flex min-w-0 flex-1 items-center justify-end gap-1 md:flex-none portrait:basis-full">
+          <select
+            aria-label="Instrumento"
+            name="instrumento"
+            class="h-10 min-w-0 flex-1 cursor-pointer rounded-md border border-black bg-turquesa px-2 text-sm font-bold text-fondo md:flex-none portrait:min-w-32"
+            value={instrumento}
+            onChange={e => {
+              cambiarInstrumento(e.currentTarget.value);
+              // Devuelve las letras al teclado musical.
+              e.currentTarget.blur();
+            }}
+          >
+            {INSTRUMENTOS.map(({ id, nombre }) => (
+              <option key={id} value={id}>{nombre}</option>
+            ))}
+          </select>
+          <button type="button" class={`${BOTON_ICONO} text-fondo ${sustain ? 'bg-turquesa' : 'bg-tecla-clara'}`} aria-label="Sustain" title="Sustain (barra espaciadora)" aria-pressed={sustain} onClick={alternarSustain}>
+            <Infinity aria-hidden="true" size={20} />
+          </button>
+          <button type="button" class={`${BOTON_ICONO} bg-rosa text-fondo portrait:hidden`} aria-label={dobles ? 'Usar un teclado' : 'Usar dos teclados'} title={dobles ? 'Usar un teclado' : 'Usar dos teclados'} onClick={alternarDobles}>
+            {dobles ? <Rows2 aria-hidden="true" size={20} /> : <Square aria-hidden="true" size={20} />}
+          </button>
+          <PanelEfectos />
+          <Perilla etiqueta="Volumen" valor={volumen} onCambio={cambiarVolumen} compacta ocultarEtiqueta />
+        </div>
       </header>
       <VentanaGrabacion />
       <Toaster />
       <p aria-live="assertive" class={cuenta ? 'pointer-events-none fixed inset-0 z-10 flex items-center justify-center text-9xl font-black text-ambar drop-shadow-[0_2px_8px_black]' : 'sr-only'}>{cuenta}</p>
       <p aria-live="polite" class={`text-center text-sm text-ambar ${cargando || fallo ? 'px-2 py-1' : 'sr-only'}`}>
-        {cargando ? 'Cargando instrumento...' : fallo ? 'No se pudo cargar el instrumento. Revisa tu conexión y vuelve a elegirlo.' : ''}
+        {cargando ? 'Cargando instrumento…' : fallo ? 'No se pudo cargar el instrumento. Revisa tu conexión y vuelve a elegirlo.' : ''}
       </p>
-      <p class="hidden px-2 py-1 text-center text-sm text-ambar portrait:block">Gira el teléfono para tocar más cómodo.</p>
+      <p class="hidden items-center justify-center gap-2 px-2 py-1 text-sm text-ambar portrait:flex">
+        <RotateCw aria-hidden="true" size={16} />
+        Gira el teléfono
+      </p>
       {/* En vertical queda solo el teclado de abajo, el de la computadora. */}
       <div class="flex min-h-0 flex-1 flex-col justify-center gap-1">
         {teclados.map((teclado, i) => {
