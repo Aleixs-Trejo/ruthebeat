@@ -1,6 +1,7 @@
 import { atom } from 'nanostores';
-import { atacar, fijarVolumen, soltar } from '../audio/motor';
+import { atacar, fijarInstrumento, fijarVolumen, soltar } from '../audio/motor';
 import { AJUSTES_INICIALES, CLAVE_AJUSTES, leerAjustes, type Ajustes } from '../lib/ajustes';
+import { CLAVE_INSTRUMENTO, INSTRUMENTO_INICIAL, leerInstrumento, type IdInstrumento } from '../lib/instrumentos';
 import { indiceDeDo, limitarInicio, limitarVisibles, nombreNota } from '../lib/piano';
 import { limitarOctava, OCTAVA_INICIAL } from '../lib/teclado';
 import { crearVoces } from '../lib/voces';
@@ -11,6 +12,9 @@ export const $volumen = atom(VOLUMEN_INICIAL);
 export const $ajustes = atom<Ajustes>(AJUSTES_INICIALES);
 export const $pulsadas = atom<number[]>([]);
 export const $sustain = atom(false);
+export const $instrumento = atom<IdInstrumento>(INSTRUMENTO_INICIAL);
+export const $cargando = atom(false);
+export const $fallo = atom(false);
 
 // El almacenamiento puede estar bloqueado (modo privado, permisos).
 const leer = (clave: string) => {
@@ -97,7 +101,33 @@ const aplicarVolumen = (valor: number) => {
   fijarVolumen(valor);
 };
 
+// El que de verdad está sonando: a él se vuelve si una descarga falla.
+let sonando = INSTRUMENTO_INICIAL;
+let elegido = INSTRUMENTO_INICIAL;
+
+export const cambiarInstrumento = async (valor: string) => {
+  const id = leerInstrumento(valor);
+  elegido = id;
+  $instrumento.set(id);
+  $fallo.set(false);
+  $cargando.set(true);
+  try {
+    if (!(await fijarInstrumento(id))) return;
+    // Lo que sonaba con el anterior no recibiría su final.
+    soltarTodo();
+    sonando = id;
+    guardar(CLAVE_INSTRUMENTO, id);
+  } catch {
+    // Falló una descarga que ya no interesa.
+    if (id !== elegido) return;
+    $instrumento.set(sonando);
+    $fallo.set(true);
+  }
+  $cargando.set(false);
+};
+
 export const cargarAjustes = () => {
+  void cambiarInstrumento(leer(CLAVE_INSTRUMENTO) ?? INSTRUMENTO_INICIAL);
   aplicarVolumen(leerVolumen(leer(CLAVE_VOLUMEN)));
   $ajustes.set(leerAjustes(leer(CLAVE_AJUSTES)));
 };

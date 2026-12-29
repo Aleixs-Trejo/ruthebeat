@@ -2,9 +2,10 @@ import { useStore } from '@nanostores/preact';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { activarAudio } from '../audio/motor';
+import { INSTRUMENTOS } from '../lib/instrumentos';
 import { esDelPiano, midiDe, VISIBLES_MAX } from '../lib/piano';
 import { interpretarTecla } from '../lib/teclado';
-import { $ajustes, $octava, $sustain, $volumen, alternarDobles, alternarSustain, cambiarOctava, cambiarVolumen, cargarAjustes, levantar, pisarSustain, pulsar, soltarTodo } from '../stores/teclado';
+import { $ajustes, $cargando, $fallo, $instrumento, $octava, $sustain, $volumen, alternarDobles, alternarSustain, cambiarInstrumento, cambiarOctava, cambiarVolumen, cargarAjustes, levantar, pisarSustain, pulsar, soltarTodo } from '../stores/teclado';
 import { MapaPiano } from './MapaPiano';
 import { Perilla } from './Perilla';
 import { Teclas } from './Teclas';
@@ -18,6 +19,9 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
   const { dobles, teclados } = useStore($ajustes);
   const sustain = useStore($sustain);
   const volumen = useStore($volumen);
+  const instrumento = useStore($instrumento);
+  const cargando = useStore($cargando);
+  const fallo = useStore($fallo);
 
   const [vertical, setVertical] = useState(false);
   const maximo = vertical ? VISIBLES_MAX_VERTICAL : VISIBLES_MAX;
@@ -34,7 +38,8 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
     cargarAjustes();
 
     const alPulsar = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // En el selector las letras sirven para buscar opciones.
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement) return;
       if (e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) pisarSustain(true);
@@ -81,7 +86,23 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
     <>
       <header class="flex items-center gap-2 border-b border-black bg-panel px-2 py-1">
         {children}
-        <Visualizador />
+        <div class="min-w-0 flex-1 portrait:invisible">
+          <Visualizador />
+        </div>
+        <select
+          aria-label="Instrumento"
+          class="min-w-0 cursor-pointer rounded-md border border-black bg-turquesa px-2 py-2 text-sm font-bold text-fondo"
+          value={instrumento}
+          onChange={e => {
+            cambiarInstrumento(e.currentTarget.value);
+            // Devuelve las letras al teclado musical.
+            e.currentTarget.blur();
+          }}
+        >
+          {INSTRUMENTOS.map(({ id, nombre }) => (
+            <option key={id} value={id}>{nombre}</option>
+          ))}
+        </select>
         <button type="button" class={`${BOTON} ${sustain ? 'bg-turquesa' : 'bg-tecla-clara'}`} aria-pressed={sustain} onClick={alternarSustain}>
           Sustain
         </button>
@@ -91,6 +112,9 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
         </button>
         <Perilla etiqueta="Volumen" valor={volumen} onCambio={cambiarVolumen} compacta />
       </header>
+      <p aria-live="polite" class={`text-center text-sm text-ambar ${cargando || fallo ? 'px-2 py-1' : 'sr-only'}`}>
+        {cargando ? 'Cargando instrumento...' : fallo ? 'No se pudo cargar el instrumento. Revisa tu conexión y vuelve a elegirlo.' : ''}
+      </p>
       <p class="hidden px-2 py-1 text-center text-sm text-ambar portrait:block">Gira el teléfono para tocar más cómodo.</p>
       {/* En vertical queda solo el teclado de abajo, el de la computadora. */}
       <div class="flex min-h-0 flex-1 flex-col justify-center gap-1">

@@ -1,0 +1,66 @@
+import * as Tone from 'tone';
+import type { IdInstrumento } from '../lib/instrumentos';
+import { MUESTRAS } from '../lib/muestras';
+
+export type Instrumento = Tone.PolySynth<any> | Tone.Sampler;
+type IdSintetizador = Exclude<IdInstrumento, keyof typeof MUESTRAS>;
+
+// Los volúmenes (dB) igualan la sonoridad entre timbres.
+const FABRICAS: Record<IdSintetizador, () => Tone.PolySynth<any>> = {
+  'piano-electrico': () =>
+    new Tone.PolySynth(Tone.FMSynth, {
+      volume: -6,
+      harmonicity: 3,
+      modulationIndex: 8,
+      envelope: { attack: 0.005, decay: 1.4, sustain: 0.15, release: 0.8 },
+      modulationEnvelope: { attack: 0.002, decay: 0.4, sustain: 0.05, release: 0.5 },
+    }),
+  organo: () =>
+    new Tone.PolySynth(Tone.Synth, {
+      volume: -10,
+      oscillator: { type: 'custom', partials: [1, 0.6, 0.4, 0, 0.25, 0, 0, 0.15] },
+      envelope: { attack: 0.02, decay: 0.01, sustain: 1, release: 0.12 },
+    }),
+  lead: () =>
+    new Tone.PolySynth(Tone.Synth, {
+      volume: -14,
+      oscillator: { type: 'sawtooth' },
+      envelope: { attack: 0.01, decay: 0.15, sustain: 0.6, release: 0.25 },
+    }),
+  pad: () =>
+    new Tone.PolySynth(Tone.Synth, {
+      volume: -14,
+      oscillator: { type: 'fatsawtooth', count: 3, spread: 25 },
+      envelope: { attack: 0.6, decay: 0.5, sustain: 0.8, release: 1.8 },
+    }),
+  'ocho-bits': () =>
+    new Tone.PolySynth(Tone.Synth, {
+      volume: -16,
+      oscillator: { type: 'square' },
+      envelope: { attack: 0.001, decay: 0.05, sustain: 0.8, release: 0.05 },
+    }),
+};
+
+export const crearSintetizador = (id: IdSintetizador) => {
+  const sintetizador = FABRICAS[id]();
+  sintetizador.maxPolyphony = 64;
+  return sintetizador;
+};
+
+const cargarMuestras = ({ carpeta, notas, volumen }: (typeof MUESTRAS)[keyof typeof MUESTRAS]) =>
+  new Promise<Tone.Sampler>((resolver, rechazar) => {
+    const sampler: Tone.Sampler = new Tone.Sampler({
+      urls: notas,
+      baseUrl: `${import.meta.env.BASE_URL}muestras/${carpeta}/`,
+      release: 0.8,
+      volume: volumen,
+      onload: () => resolver(sampler),
+      onerror: error => {
+        sampler.dispose();
+        rechazar(error);
+      },
+    });
+  });
+
+export const crearInstrumento = async (id: IdInstrumento): Promise<Instrumento> =>
+  id === 'piano' || id === 'guitarra' || id === 'cuerdas' ? cargarMuestras(MUESTRAS[id]) : crearSintetizador(id);
