@@ -96,7 +96,7 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
       {proyecto.pistas.length === 0 && <p class="text-center text-sm text-white/70">Agrega la primera pista.</p>}
       <ul class="flex flex-col gap-2">
         {proyecto.pistas.map(pista => (
-          <FilaPista key={pista.id} pista={pista} onda={ondas[pista.id] ?? []} />
+          <FilaPista key={pista.id} pista={pista} onda={ondas[pista.id] ?? []} bpm={proyecto.bpm} ocupado={ocupado} />
         ))}
       </ul>
 

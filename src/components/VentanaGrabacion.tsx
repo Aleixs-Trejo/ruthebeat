@@ -125,9 +125,8 @@ const Contenido = ({ toma }: { toma: Audio }) => {
   const anadir = async () => {
     parar();
     setEstado('guardando');
-    const adelanto = toma.pista ? Math.round((sincronia / 1000) * toma.frecuencia) : 0;
     const origen = location.pathname.includes('drums') ? 'bateria' : 'teclado';
-    if (!(await anadirToma(toma.canales, toma.frecuencia, adelanto, inicio, fin, origen))) return setEstado('pendiente');
+    if (!(await anadirToma(toma, sincronia, inicio, fin, origen))) return setEstado('pendiente');
     setEstado('guardado');
     // Se espera a que se quite el aviso de salida antes de navegar.
     setTimeout(volverAlProyecto, 100);
@@ -235,7 +234,7 @@ const Contenido = ({ toma }: { toma: Audio }) => {
           {sesion && (
             <button type="button" class={`${BOTON} bg-turquesa text-fondo`} disabled={estado === 'guardando'} onClick={anadir}>
               <Plus aria-hidden="true" size={18} />
-              Añadir al proyecto
+              {estado === 'guardando' ? 'Preparando…' : 'Añadir al proyecto'}
             </button>
           )}
         </div>

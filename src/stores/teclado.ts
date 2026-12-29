@@ -6,6 +6,7 @@ import { CLAVE_INSTRUMENTO, INSTRUMENTO_INICIAL, leerInstrumento, type IdInstrum
 import { indiceDeDo, limitarInicio, limitarVisibles, nombreNota } from '../lib/piano';
 import { limitarOctava, OCTAVA_INICIAL } from '../lib/teclado';
 import { crearVoces } from '../lib/voces';
+import { anotarAtaque, anotarSuelta } from './registro';
 import { CLAVE_VOLUMEN, leerVolumen, limitarVolumen, VOLUMEN_INICIAL } from '../lib/volumen';
 
 export const $octava = atom(OCTAVA_INICIAL);
@@ -33,7 +34,16 @@ const guardar = (clave: string, valor: string) => {
   } catch {}
 };
 
-const voces = crearVoces({ atacar: midi => atacar(nombreNota(midi)), soltar: midi => soltar(nombreNota(midi)) });
+const voces = crearVoces({
+  atacar: midi => {
+    atacar(nombreNota(midi));
+    anotarAtaque(midi);
+  },
+  soltar: midi => {
+    soltar(nombreNota(midi));
+    anotarSuelta(midi);
+  },
+});
 const publicar = () => $pulsadas.set(voces.pulsadas());
 
 export const pulsar = (fuente: string, midi: number) => {

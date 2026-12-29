@@ -1,3 +1,8 @@
+import type { Kit } from './bateria';
+import type { EstadoEfectos } from './efectos';
+import type { IdInstrumento } from './instrumentos';
+import type { Nota } from './notas';
+
 export const PISTAS_MAXIMAS = 8;
 
 export interface Pista {
@@ -9,6 +14,12 @@ export interface Pista {
   sola: boolean;
   // Milisegundos; positivo atrasa la pista.
   desfase: number;
+  // Solo en las pistas de notas: el audio se genera a partir de ellas.
+  notas?: Nota[];
+  ajuste?: number;
+  instrumento?: IdInstrumento;
+  kit?: Kit['id'];
+  efectos?: EstadoEfectos;
 }
 
 export interface Proyecto {

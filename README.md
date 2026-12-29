@@ -21,6 +21,7 @@ Instrumentos musicales en el navegador, para móvil y escritorio. Toca, graba y 
 ### Estudio
 - Proyectos con hasta 8 pistas, grabadas con el teclado o la batería, o cargadas desde un archivo.
 - Volumen, silencio, solo y ajuste de entrada por pista.
+- Lo grabado guarda sus notas: se puede ajustar al ritmo y cambiar de instrumento o kit después.
 - Exporta la canción en MP3 o WAV. Los proyectos se guardan en el dispositivo.
 
 ## En teclado y batería

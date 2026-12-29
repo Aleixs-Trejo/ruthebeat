@@ -2,6 +2,7 @@ import { atom } from 'nanostores';
 import { cargarMuestras, fijarKit, tocar } from '../audio/bateria';
 import { asignarTecla, KITS, leerKit, leerTeclas, leerVista, TECLAS_INICIALES, type IdPieza, type Pieza, type Teclas, type Vista } from '../lib/bateria';
 import { avisar } from './toast';
+import { anotarGolpe } from './registro';
 
 const CLAVE_KIT = 'ruthebeat:bateria:kit';
 const CLAVE_VISTA = 'ruthebeat:bateria:vista';
@@ -51,6 +52,7 @@ export const alternarVista = () => {
 let golpes = 0;
 export const golpear = (pieza: Pieza, fuerza = 1) => {
   tocar(pieza, fuerza);
+  anotarGolpe(pieza.id, fuerza);
   $golpe.set({ id: pieza.id, n: ++golpes });
 };
 

@@ -6,6 +6,7 @@ import { RECORTE_MINIMO } from '../lib/grabacion';
 import { $bpm, $pista, apagarMetronomoSuelto, arrancar, detenerPista, silenciar } from './pista';
 import { pisarSustain, soltarTodo } from './teclado';
 import { avisar } from './toast';
+import { empezarRegistro, terminarRegistro } from './registro';
 
 export const $grabando = atom(false);
 export const $segundos = atom(0);
@@ -33,6 +34,8 @@ export const detenerGrabacion = () => {
   const contando = $cuenta.get() !== null;
   cancelarPendientes();
   const audio = detenerCaptura();
+  // Antes de soltar todo: las notas que siguen sonando terminan aquí.
+  const notas = terminarRegistro();
   $grabando.set(false);
   if (!audio || contando) return detenerPista();
   if (audio.canales[0]!.length < RECORTE_MINIMO * audio.frecuencia) {
@@ -42,7 +45,7 @@ export const detenerGrabacion = () => {
   apagarMetronomoSuelto();
   pisarSustain(false);
   soltarTodo();
-  $toma.set(audio);
+  $toma.set({ ...audio, notas });
 };
 
 export const iniciarGrabacion = async () => {
@@ -55,7 +58,7 @@ export const iniciarGrabacion = async () => {
   $grabando.set(true);
   $cuenta.set(pasos);
   try {
-    const [grabar] = await Promise.all([prepararCaptura(!!$pista.get(), segundos => $segundos.set(segundos), detenerGrabacion), activarAudio()]);
+    const [{ grabar, marcar }] = await Promise.all([prepararCaptura(!!$pista.get(), segundos => $segundos.set(segundos), detenerGrabacion), activarAudio()]);
     // Se canceló mientras se preparaba.
     if (propio !== intento) return void detenerCaptura();
 
@@ -65,6 +68,8 @@ export const iniciarGrabacion = async () => {
       pendientes.push(clic(comienzo + i * paso, i === 0));
       luego(0.2 + i * paso, () => $cuenta.set(pasos - i));
     }
+    marcar(fin);
+    empezarRegistro(fin);
     arrancar(fin);
     pendientes.push(silenciar);
     // Se empieza a guardar un poco antes para no perder el primer tiempo.

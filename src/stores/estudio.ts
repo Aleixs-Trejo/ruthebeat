@@ -7,7 +7,8 @@ import { codificarWav, limpiarNombre, picos } from '../lib/grabacion';
 import { codificarMp3 } from '../lib/mp3';
 import { PISTA_MAXIMA } from '../lib/pista';
 import { nuevoProyecto, PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
-import { borrar, guardar, guardarPista, listar, obtener, quitarPista } from '../repositories/proyectos';
+import { borrar, guardar, guardarPista, listar, obtener, quitarPista, reemplazarPista } from '../repositories/proyectos';
+import { generar } from '../audio/render';
 import { avisar } from './toast';
 
 const TAMANO_MAXIMO = 200 * 1024 * 1024;
@@ -119,6 +120,25 @@ export const cambiarProyecto = (cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' 
 
 export const cambiarPista = (id: string, cambio: Partial<Pista>) =>
   cambiarProyecto({ pistas: $proyecto.get()!.pistas.map(p => (p.id === id ? { ...p, ...cambio } : p)) });
+
+// Ajuste, instrumento o kit de una pista de notas: hay que volver a generar su audio.
+export const regenerarPista = async (id: string, cambio: Pick<Pista, 'ajuste' | 'instrumento' | 'kit'>) => {
+  const proyecto = $proyecto.get()!;
+  if ($ocupado.get()) return;
+  detener();
+  $ocupado.set(true);
+  await intentar(async () => {
+    const pista = { ...proyecto.pistas.find(p => p.id === id)!, ...cambio };
+    const { canales, frecuencia } = await generar(pista, proyecto.bpm);
+    if (!(await reemplazarPista(proyecto.id, pista, aWav(canales, frecuencia)))) throw new Error();
+    buffers.delete(id);
+    const ondas = { ...$ondas.get() };
+    delete ondas[id];
+    $ondas.set(ondas);
+    await refrescar((await obtener(proyecto.id))!);
+  }, 'No se pudo generar el audio. La pista quedó como estaba.');
+  $ocupado.set(false);
+};
 
 export const borrarPista = (id: string) =>
   intentar(async () => {

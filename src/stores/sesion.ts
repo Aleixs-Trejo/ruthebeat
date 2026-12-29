@@ -3,6 +3,11 @@ import { aWav, cargarPistas, canalesDe, mezclaDe } from '../audio/proyecto';
 import { picos } from '../lib/grabacion';
 import { alinear, recortarEnSitio, type Pista, type Proyecto } from '../lib/proyecto';
 import { guardarPista, obtener } from '../repositories/proyectos';
+import type { Audio } from '../audio/grabadora';
+import { generar } from '../audio/render';
+import { notasEnTramo } from '../lib/notas';
+import { $kit } from './bateria';
+import { $efectos, $instrumento } from './teclado';
 import { rutaEstudio } from './estudio';
 import { $bpm, $metronomo, $pista, $posicion, $tramo } from './pista';
 import { avisar } from './toast';
@@ -31,10 +36,22 @@ export const abrirSesion = async (id: string) => {
 export const volverAlProyecto = () => location.assign(rutaEstudio($sesion.get()!.id));
 
 // Devuelve false si no se pudo guardar: la toma sigue en pantalla para descargarla.
-export const anadirToma = async (voz: Float32Array[], frecuencia: number, adelanto: number, desde: number, hasta: number, origen: Pista['origen']) => {
+export const anadirToma = async (toma: Audio, sincronia: number, desde: number, hasta: number, origen: 'teclado' | 'bateria') => {
   const proyecto = $sesion.get()!;
+  const { frecuencia } = toma;
+  // La captura empieza antes del primer tiempo y lo tocado llega tarde: ambas cosas se descuentan.
+  const adelanto = toma.cero + Math.round((sincronia / 1000) * frecuencia);
+  const enProyecto = (segundos: number) => segundos - adelanto / frecuencia;
+  const notas = notasEnTramo(
+    (toma.notas ?? []).map(n => ({ ...n, inicio: n.inicio - sincronia / 1000 })),
+    Math.max(0, enProyecto(desde)),
+    enProyecto(hasta),
+  );
+  if (!notas.length) {
+    avisar('No hay ninguna nota dentro del recorte.');
+    return false;
+  }
   try {
-    const canales = recortarEnSitio(alinear(voz, adelanto), Math.floor(desde * frecuencia), Math.floor(hasta * frecuencia));
     const actual = await obtener(proyecto.id);
     const numero = (actual?.pistas.filter(p => p.origen === origen).length ?? 0) + 1;
     const pista: Pista = {
@@ -45,8 +62,23 @@ export const anadirToma = async (voz: Float32Array[], frecuencia: number, adelan
       silenciada: false,
       sola: false,
       desfase: 0,
+      notas,
+      ajuste: 0,
+      efectos: $efectos.get(),
+      ...(origen === 'bateria' ? { kit: $kit.get() } : { instrumento: $instrumento.get() }),
     };
-    if (await guardarPista(proyecto.id, pista, aWav(canales, frecuencia))) return true;
+    let audio: Blob;
+    try {
+      const generado = await generar(pista, proyecto.bpm);
+      audio = aWav(generado.canales, generado.frecuencia);
+    } catch {
+      // Se conserva lo grabado, sin notas que editar.
+      delete pista.notas;
+      const desdeMuestra = Math.max(0, Math.floor(enProyecto(desde) * frecuencia));
+      audio = aWav(recortarEnSitio(alinear(toma.canales, adelanto), desdeMuestra, Math.floor(enProyecto(hasta) * frecuencia)), frecuencia);
+      avisar('No se pudieron guardar las notas; la pista queda como audio.');
+    }
+    if (await guardarPista(proyecto.id, pista, audio)) return true;
     avisar('El proyecto ya no existe o está lleno. Descarga la toma para no perderla.');
   } catch {
     avisar('No hay espacio para guardar. Descarga la toma para no perderla.');

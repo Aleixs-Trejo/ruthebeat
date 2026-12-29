@@ -70,6 +70,13 @@ export const guardarPista = (idProyecto: string, pista: Pista, audio: Blob) =>
     return { ...proyecto, pistas: [...proyecto.pistas, pista] };
   });
 
+export const reemplazarPista = (idProyecto: string, pista: Pista, audio: Blob) =>
+  cambiar(idProyecto, (proyecto, audios) => {
+    if (!proyecto.pistas.some(p => p.id === pista.id)) return null;
+    audios.put(audio, pista.id);
+    return { ...proyecto, pistas: proyecto.pistas.map(p => (p.id === pista.id ? pista : p)) };
+  });
+
 export const quitarPista = (idProyecto: string, idPista: string) =>
   cambiar(idProyecto, (proyecto, audios) => {
     audios.delete(idPista);

@@ -2,12 +2,16 @@ import * as Tone from 'tone';
 import { DURACION_MAXIMA } from '../lib/grabacion';
 import { puntoDeGrabacion } from './motor';
 import { puntoDePista } from './pista';
+import type { Nota } from '../lib/notas';
 
 export interface Audio {
   canales: Float32Array[];
   // La pista base va aparte para poder exportar con o sin ella.
   pista?: Float32Array[];
   frecuencia: number;
+  // Muestra en la que cae el primer tiempo: la captura empieza un poco antes.
+  cero: number;
+  notas?: Nota[];
 }
 
 let capturando: (() => Audio) | undefined;
@@ -20,9 +24,11 @@ export const prepararCaptura = async (conPista: boolean, alAvanzar: (segundos: n
   const captura = new AudioContext({ sampleRate: contexto.sampleRate });
   await Promise.all([Tone.start(), captura.resume()]);
 
-  // Un solo procesador con cuatro canales (teclado y pista) para que salgan sincronizados.
-  const union = captura.createChannelMerger(4);
-  const desconectar = [puntoDeGrabacion(), puntoDePista()].map((origen, n) => {
+  // Un solo procesador con todos los canales (teclado, pista y marca) para que salgan sincronizados.
+  const union = captura.createChannelMerger(6);
+  // La marca no suena: solo señala el primer tiempo por el mismo camino que el audio.
+  const marca = contexto.createGain();
+  const desconectar = [puntoDeGrabacion(), puntoDePista(), marca].map((origen, n) => {
     const destino = contexto.createMediaStreamDestination();
     Tone.connect(origen, destino);
     const division = captura.createChannelSplitter(2);
@@ -31,8 +37,8 @@ export const prepararCaptura = async (conPista: boolean, alAvanzar: (segundos: n
     division.connect(union, 1, n * 2 + 1);
     return () => Tone.disconnect(origen, destino);
   });
-  const procesador = captura.createScriptProcessor(4096, 4, 2);
-  const bloques: Float32Array[][] = [[], [], [], []];
+  const procesador = captura.createScriptProcessor(4096, 6, 2);
+  const bloques: Float32Array[][] = [[], [], [], [], [], []];
   const frecuencia = captura.sampleRate;
   let muestras = 0;
   let activa = false;
@@ -58,10 +64,19 @@ export const prepararCaptura = async (conPista: boolean, alAvanzar: (segundos: n
       partes.reduce((desde, parte) => (canal.set(parte, desde), desde + parte.length), 0);
       return canal;
     });
-    return { canales: canales.slice(0, 2), pista: conPista ? canales.slice(2) : undefined, frecuencia };
+    const cero = Math.max(0, canales[4]!.findIndex(m => m > 0.5));
+    return { canales: canales.slice(0, 2), pista: conPista ? canales.slice(2, 4) : undefined, frecuencia, cero };
   };
 
-  return () => (activa = true);
+  return {
+    grabar: () => (activa = true),
+    marcar: (cuando: number) => {
+      const senal = contexto.createConstantSource();
+      Tone.connect(senal, marca);
+      senal.start(cuando);
+      senal.stop(cuando + 0.05);
+    },
+  };
 };
 
 export const detenerCaptura = () => {
