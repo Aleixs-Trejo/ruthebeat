@@ -18,7 +18,12 @@ Instrumentos musicales en el navegador, para móvil y escritorio. Toca, graba y 
 - Cada pieza muestra su tecla, y todas se pueden reasignar.
 - Golpear cerca del centro suena más fuerte; el hi-hat cerrado corta al abierto.
 
-## En ambos
+### Estudio
+- Proyectos con hasta 8 pistas, grabadas con el teclado o la batería, o cargadas desde un archivo.
+- Volumen, silencio, solo y ajuste de entrada por pista.
+- Exporta la canción en MP3 o WAV. Los proyectos se guardan en el dispositivo.
+
+## En teclado y batería
 - **Efectos:** distorsión, chorus, eco y reverb.
 - **Pista base:** carga un MP3, MP4 o WAV, recórtalo y toca encima. Detecta los BPM.
 - **Metrónomo** y cuenta de entrada.
@@ -47,7 +52,7 @@ src/
   lib/         lógica pura y sus pruebas
   stores/      estado
   components/  interfaz
-  pages/       portada, teclado y batería
+  pages/       portada, teclado, batería y Estudio
 ```
 
 ## Créditos de las muestras

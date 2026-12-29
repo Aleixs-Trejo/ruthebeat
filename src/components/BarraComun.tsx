@@ -1,10 +1,14 @@
 import { useStore } from '@nanostores/preact';
 import type { ComponentChildren } from 'preact';
+import { ChevronLeft } from 'lucide-preact';
 import { useEffect } from 'preact/hooks';
 import { activarAudio } from '../audio/motor';
 import { $cuenta, $toma } from '../stores/grabacion';
-import { cargarSincronia, silenciar } from '../stores/pista';
+import { $metronomo, cargarSincronia, silenciar } from '../stores/pista';
+import { rutaEstudio } from '../stores/estudio';
+import { $sesion, abrirSesion } from '../stores/sesion';
 import { $volumen, cambiarVolumen } from '../stores/teclado';
+import { BOTON } from './estilos';
 import { BotonGrabar } from './BotonGrabar';
 import { PanelEfectos } from './PanelEfectos';
 import { Perilla } from './Perilla';
@@ -27,12 +31,18 @@ interface Props {
 export const BarraComun = ({ volver, children }: Props) => {
   const volumen = useStore($volumen);
   const cuenta = useStore($cuenta);
+  const sesion = useStore($sesion);
 
   useEffect(() => {
     cargarSincronia();
+    const proyecto = new URLSearchParams(location.search).get('proyecto');
+    if (proyecto) void abrirSesion(proyecto);
+    // Cada intento nuevo vuelve a contar con el metrónomo del proyecto.
+    const dejarDeMirar = $toma.listen(toma => !toma && $sesion.get()?.bpm && $metronomo.set(true));
     const gestos = ['pointerup', 'touchend', 'keydown'];
     gestos.forEach(gesto => window.addEventListener(gesto, activarAudio));
     return () => {
+      dejarDeMirar();
       gestos.forEach(gesto => window.removeEventListener(gesto, activarAudio));
       silenciar();
     };
@@ -41,13 +51,23 @@ export const BarraComun = ({ volver, children }: Props) => {
   return (
     <>
       <header class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-black bg-panel px-2 py-1">
-        <nav aria-label="Navegación">{volver}</nav>
+        <nav aria-label="Navegación">
+          {sesion ? (
+            <a href={rutaEstudio(sesion.id)} class={`${BOTON} bg-azul text-fondo`} title={`Volver a ${sesion.nombre}`}>
+              <ChevronLeft aria-hidden="true" size={18} />
+              Proyecto
+            </a>
+          ) : (
+            volver
+          )}
+        </nav>
         <div class="hidden min-w-0 flex-1 md:block portrait:hidden">
           <Visualizador />
         </div>
         <div role="group" aria-label="Grabación y pista" class="flex items-center gap-1 rounded-lg bg-fondo p-0.5">
           <BotonGrabar />
-          <BotonPista />
+          {/* En el Estudio la pista base son las demás pistas del proyecto. */}
+          {!sesion && <BotonPista />}
           <BotonesTransporte />
         </div>
         <div role="group" aria-label="Sonido" class="flex min-w-0 flex-1 items-center justify-end gap-1 md:flex-none portrait:basis-full">

@@ -17,7 +17,7 @@ export const fijarVolumenPista = (volumen: number) => (puntoDePista().gain.value
 
 export const ahora = () => Tone.getContext().currentTime;
 
-export const cargarAudio = async (archivo: File) => Tone.getContext().decodeAudioData(await archivo.arrayBuffer());
+export const cargarAudio = async (archivo: Blob) => Tone.getContext().decodeAudioData(await archivo.arrayBuffer());
 
 // Devuelve cómo detenerla.
 export const sonarPista = (buffer: AudioBuffer, desde: number, { inicio, fin }: Tramo, repite: boolean, cuando: number, alTerminar: () => void) => {

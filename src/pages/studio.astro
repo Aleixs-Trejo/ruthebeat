@@ -1,0 +1,10 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Estudio from '../components/Estudio';
+---
+
+<Layout titulo="Estudio: mezcla tus pistas | Are U Beat?" descripcion="Graba varias pistas con teclado y batería, mézclalas en tu navegador y descarga tu canción en MP3 o WAV.">
+  <main class="mx-auto flex w-full max-w-4xl flex-col p-3">
+    <Estudio client:only="preact" />
+  </main>
+</Layout>

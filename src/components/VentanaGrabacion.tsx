@@ -1,5 +1,5 @@
 import { useStore } from '@nanostores/preact';
-import { ArrowLeftFromLine, ArrowRightFromLine, Clock, Download, FileMusic, Pause, Play, Scissors, Share2, Trash, X } from 'lucide-preact';
+import { ArrowLeftFromLine, ArrowRightFromLine, Clock, Download, FileMusic, Pause, Play, Plus, Scissors, Share2, Trash, X } from 'lucide-preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { escuchar, type Audio } from '../audio/grabadora';
 import { codificarWav, limpiarNombre, moverFin, moverInicio, nombrePorDefecto, picos, reloj } from '../lib/grabacion';
@@ -7,6 +7,8 @@ import { codificarMp3 } from '../lib/mp3';
 import { mezclar, SINCRONIA_MAXIMA } from '../lib/pista';
 import { $toma, descartarToma } from '../stores/grabacion';
 import { $sincronia, cambiarSincronia } from '../stores/pista';
+import { $sesion, anadirToma, volverAlProyecto } from '../stores/sesion';
+import { descargar } from '../lib/descarga';
 import { avisar } from '../stores/toast';
 import { BOTON, BOTON_ICONO, VENTANA } from './estilos';
 import { Deslizador, Onda } from './Onda';
@@ -21,19 +23,13 @@ const PESTANAS = [
 ];
 const FORMATOS = { mp3: 'audio/mpeg', wav: 'audio/wav' };
 
-const descargar = (archivo: Blob, nombre: string) => {
-  const url = URL.createObjectURL(archivo);
-  Object.assign(document.createElement('a'), { href: url, download: nombre }).click();
-  // Algunos navegadores empiezan la descarga un momento después.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-};
-
 const Contenido = ({ toma }: { toma: Audio }) => {
   const duracion = toma.canales[0]!.length / toma.frecuencia;
   const porDefecto = useMemo(() => nombrePorDefecto(new Date()), [toma]);
   const [activa, setActiva] = useState<'recorte' | 'exportar'>('recorte');
   const [modo, setModo] = useState<Modo>('completa');
   const sincronia = useStore($sincronia);
+  const sesion = useStore($sesion);
   const mezcla = useMemo(
     () => toma.pista && { canales: mezclar(toma.canales, toma.pista, Math.round((sincronia / 1000) * toma.frecuencia)), frecuencia: toma.frecuencia },
     [toma, sincronia],
@@ -111,7 +107,8 @@ const Contenido = ({ toma }: { toma: Audio }) => {
     try {
       const final = limpiarNombre(nombre, porDefecto);
       setNombre(final);
-      const archivos = modo === 'ambas' && mezcla ? [[mezcla, final], [toma, `${final}-solo`]] as const : [[audio, final]] as const;
+      // En el Estudio solo se descarga lo tocado; la canción completa se exporta desde el proyecto.
+      const archivos = sesion ? [[toma, final]] as const : modo === 'ambas' && mezcla ? [[mezcla, final], [toma, `${final}-solo`]] as const : [[audio, final]] as const;
       for (const [origen, archivo] of archivos) {
         const tramo = origen.canales.map(c => c.subarray(Math.floor(inicio * toma.frecuencia), Math.floor(fin * toma.frecuencia)));
         const partes = formato === 'mp3' ? await codificarMp3(tramo, toma.frecuencia) : [codificarWav(tramo, toma.frecuencia)];
@@ -123,6 +120,17 @@ const Contenido = ({ toma }: { toma: Audio }) => {
       setEstado('pendiente');
       avisar('No se pudo crear el archivo. Prueba con un tramo más corto.');
     }
+  };
+
+  const anadir = async () => {
+    parar();
+    setEstado('guardando');
+    const adelanto = toma.pista ? Math.round((sincronia / 1000) * toma.frecuencia) : 0;
+    const origen = location.pathname.includes('drums') ? 'bateria' : 'teclado';
+    if (!(await anadirToma(toma.canales, toma.frecuencia, adelanto, inicio, fin, origen))) return setEstado('pendiente');
+    setEstado('guardado');
+    // Se espera a que se quite el aviso de salida antes de navegar.
+    setTimeout(volverAlProyecto, 100);
   };
 
   const cerrar = () => {
@@ -183,7 +191,7 @@ const Contenido = ({ toma }: { toma: Audio }) => {
             </>
           ) : (
             <>
-              {toma.pista && (
+              {toma.pista && !sesion && (
                 <fieldset class="flex flex-wrap justify-center gap-x-4 text-sm">
                   <legend class="sr-only">Qué guardar</legend>
                   {(Object.keys(MODOS) as Modo[]).map(m => (
@@ -218,12 +226,18 @@ const Contenido = ({ toma }: { toma: Audio }) => {
           </span>
           <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} onClick={cerrar}>
             {guardado ? <X aria-hidden="true" size={18} /> : <Trash aria-hidden="true" size={18} />}
-            {guardado ? 'Cerrar' : 'Descartar'}
+            {guardado ? 'Cerrar' : sesion ? 'Repetir' : 'Descartar'}
           </button>
           <button type="submit" class={`${BOTON} bg-rosa text-fondo`} disabled={estado === 'guardando'}>
             <Download aria-hidden="true" size={18} />
-            {estado === 'guardando' ? 'Preparando…' : 'Guardar'}
+            {estado === 'guardando' ? 'Preparando…' : sesion ? 'Descargar' : 'Guardar'}
           </button>
+          {sesion && (
+            <button type="button" class={`${BOTON} bg-turquesa text-fondo`} disabled={estado === 'guardando'} onClick={anadir}>
+              <Plus aria-hidden="true" size={18} />
+              Añadir al proyecto
+            </button>
+          )}
         </div>
       </form>
     </dialog>
