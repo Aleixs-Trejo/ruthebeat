@@ -8,8 +8,8 @@ interface Props {
 
 const { titulo, descripcion } = Astro.props;
 const base = import.meta.env.BASE_URL;
-// La URL canónica y la imagen para compartir necesitan "site" en astro.config.mjs.
-const canonica = Astro.site && new URL(Astro.url.pathname, Astro.site).href;
+const canonica = new URL(Astro.url.pathname, Astro.site).href;
+const portada = new URL(`${base}portada.png`, Astro.site).href;
 const datos = {
   '@context': 'https://schema.org',
   '@type': 'WebApplication',
@@ -19,7 +19,8 @@ const datos = {
   operatingSystem: 'Any',
   inLanguage: 'es',
   offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
-  ...(canonica && { url: canonica }),
+  url: canonica,
+  image: portada,
 };
 ---
 
@@ -32,14 +33,18 @@ const datos = {
     <meta name="description" content={descripcion} />
     <meta name="theme-color" content="#15132b" />
     <link rel="icon" type="image/svg+xml" href={`${base}icono.svg`} />
-    {canonica && <link rel="canonical" href={canonica} />}
+    <link rel="canonical" href={canonica} />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_PE" />
     <meta property="og:site_name" content="Are U Beat?" />
     <meta property="og:title" content={titulo} />
     <meta property="og:description" content={descripcion} />
-    {canonica && <meta property="og:url" content={canonica} />}
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:url" content={canonica} />
+    <meta property="og:image" content={portada} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Are U Beat?, instrumentos musicales en tu navegador" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json" is:inline set:html={JSON.stringify(datos)} />
   </head>
   <body class="min-h-dvh overflow-x-hidden bg-fondo font-sans text-white">
