@@ -92,6 +92,9 @@ export const atacar = (nota: string) => {
 
 export const soltar = (nota: string) => void cadena?.instrumento.triggerRelease(nota);
 
+// Para lo que no es el instrumento del teclado y también pasa por los efectos.
+export const entradaDeEfectos = () => obtenerCadena().entrada;
+
 export const puntoDeGrabacion = () => obtenerCadena().mezcla;
 
 export const leerOnda = () => cadena?.analizador.getValue();

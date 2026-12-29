@@ -136,7 +136,16 @@ const publicarEfectos = (efectos: EstadoEfectos) => {
 const guardarEfecto = (id: IdEfecto, cambio: Partial<EstadoEfectos[IdEfecto]>) => {
   const efectos = { ...$efectos.get(), [id]: { ...$efectos.get()[id], ...cambio } };
   publicarEfectos(efectos);
-  guardar(CLAVE_EFECTOS, JSON.stringify(efectos));
+  guardar(claveEfectos, JSON.stringify(efectos));
+};
+
+// La batería guarda sus efectos aparte de los del teclado.
+let claveEfectos = CLAVE_EFECTOS;
+
+export const cargarSonido = (clave = CLAVE_EFECTOS) => {
+  claveEfectos = clave;
+  publicarEfectos(leerEfectos(leer(clave)));
+  aplicarVolumen(leerVolumen(leer(CLAVE_VOLUMEN)));
 };
 
 export const alternarEfecto = (id: IdEfecto) => guardarEfecto(id, { activo: !$efectos.get()[id].activo });
@@ -150,9 +159,8 @@ export const restablecerEfecto = (id: IdEfecto) =>
   guardarEfecto(id, { valores: EFECTOS.find(e => e.id === id)!.controles.map(c => c.inicial) });
 
 export const cargarAjustes = () => {
-  publicarEfectos(leerEfectos(leer(CLAVE_EFECTOS)));
+  cargarSonido();
   void cambiarInstrumento(leer(CLAVE_INSTRUMENTO) ?? INSTRUMENTO_INICIAL);
-  aplicarVolumen(leerVolumen(leer(CLAVE_VOLUMEN)));
   $ajustes.set(leerAjustes(leer(CLAVE_AJUSTES)));
 };
 
