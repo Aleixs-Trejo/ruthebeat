@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@astrojs/preact": "~6.0.5",
+    "@breezystack/lamejs": "^1.2.7",
     "@nanostores/preact": "^1.1.1",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "~7.3.2",

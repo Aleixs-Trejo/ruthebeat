@@ -9,5 +9,20 @@
   --color-ambar: #ffb627;
   --color-turquesa: #2ee6c5;
   --color-azul: #5aa9ff;
+  --color-rojo: #e5383b;
+
+  /* Entra desde arriba, se queda y sale; 3 s en total. */
+  --animate-toast: toast 3s ease both;
+  --animate-toast-suave: toast-suave 3s ease both;
+
+  @keyframes toast {
+    0%, 100% { translate: 0 -200%; opacity: 0; }
+    10%, 90% { translate: 0 0; opacity: 1; }
+  }
+
+  @keyframes toast-suave {
+    0%, 100% { opacity: 0; }
+    10%, 90% { opacity: 1; }
+  }
   --shadow-hundida: inset 0 0 1.25rem 0.125rem rgb(0 0 0 / 0.65);
 }

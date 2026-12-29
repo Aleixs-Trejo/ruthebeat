@@ -6,8 +6,12 @@ import { INSTRUMENTOS } from '../lib/instrumentos';
 import { esDelPiano, midiDe, VISIBLES_MAX } from '../lib/piano';
 import { interpretarTecla } from '../lib/teclado';
 import { $ajustes, $cargando, $fallo, $instrumento, $octava, $sustain, $volumen, alternarDobles, alternarSustain, cambiarInstrumento, cambiarOctava, cambiarVolumen, cargarAjustes, levantar, pisarSustain, pulsar, soltarTodo } from '../stores/teclado';
+import { $toma } from '../stores/grabacion';
+import { BotonGrabar } from './BotonGrabar';
 import { MapaPiano } from './MapaPiano';
 import { PanelEfectos } from './PanelEfectos';
+import { Toaster } from './Toaster';
+import { VentanaGrabacion } from './VentanaGrabacion';
 import { Perilla } from './Perilla';
 import { Teclas } from './Teclas';
 import { Visualizador } from './Visualizador';
@@ -39,6 +43,8 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
     cargarAjustes();
 
     const alPulsar = (e: KeyboardEvent) => {
+      // Con la ventana de guardado abierta el teclado no suena.
+      if ($toma.get()) return;
       // En el selector las letras sirven para buscar opciones.
       if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement) return;
       // Con el panel abierto, la barra espaciadora activa sus botones.
@@ -56,6 +62,7 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
       if (esDelPiano(midi)) pulsar(e.code, midi);
     };
     const alSoltar = (e: KeyboardEvent) => {
+      if ($toma.get()) return;
       if (e.code === 'Space') {
         e.preventDefault();
         pisarSustain(false);
@@ -89,12 +96,13 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
     <>
       <header class="flex items-center gap-2 border-b border-black bg-panel px-2 py-1">
         {children}
-        <div class="min-w-0 flex-1 portrait:invisible">
+        <div class="min-w-0 flex-1 portrait:hidden">
           <Visualizador />
         </div>
+        <BotonGrabar />
         <select
           aria-label="Instrumento"
-          class="min-w-0 cursor-pointer rounded-md border border-black bg-turquesa px-2 py-2 text-sm font-bold text-fondo"
+          class="min-w-0 cursor-pointer portrait:flex-1 rounded-md border border-black bg-turquesa px-2 py-2 text-sm font-bold text-fondo"
           value={instrumento}
           onChange={e => {
             cambiarInstrumento(e.currentTarget.value);
@@ -116,6 +124,8 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
         <PanelEfectos />
         <Perilla etiqueta="Volumen" valor={volumen} onCambio={cambiarVolumen} compacta ocultarEtiqueta />
       </header>
+      <VentanaGrabacion />
+      <Toaster />
       <p aria-live="polite" class={`text-center text-sm text-ambar ${cargando || fallo ? 'px-2 py-1' : 'sr-only'}`}>
         {cargando ? 'Cargando instrumento...' : fallo ? 'No se pudo cargar el instrumento. Revisa tu conexión y vuelve a elegirlo.' : ''}
       </p>

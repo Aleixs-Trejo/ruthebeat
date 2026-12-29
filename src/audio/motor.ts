@@ -1,4 +1,4 @@
-// Única puerta a Tone.js. Cadena: instrumento -> efectos -> volumen -> analizador -> salida.
+// Única puerta a Tone.js. Cadena: instrumento -> efectos -> mezcla (se graba) -> volumen -> analizador -> salida.
 import * as Tone from 'tone';
 import { EFECTOS, type EstadoEfectos, type IdEfecto } from '../lib/efectos';
 import { INSTRUMENTO_INICIAL, type IdInstrumento } from '../lib/instrumentos';
@@ -11,11 +11,13 @@ const crearCadena = () => {
   const volumen = new Tone.Gain();
   const analizador = new Tone.Waveform(256);
   volumen.chain(analizador, Tone.getDestination());
+  const mezcla = new Tone.Gain();
+  mezcla.connect(volumen);
   const entrada = new Tone.Gain();
-  entrada.connect(volumen);
+  entrada.connect(mezcla);
   // Suena este mientras no se elija otro.
   const instrumento: Instrumento = crearSintetizador(INSTRUMENTO_INICIAL).connect(entrada);
-  return { instrumento, entrada, volumen, analizador };
+  return { instrumento, entrada, mezcla, volumen, analizador };
 };
 
 // Perezosa: en el servidor no hay audio.
@@ -68,14 +70,14 @@ export const aplicarEfectos = (estado: EstadoEfectos) => {
   const orden = activos.map(({ id }) => id).join();
   if (orden === cableado) return;
   cableado = orden;
-  const { entrada, volumen } = obtenerCadena();
+  const { entrada, mezcla } = obtenerCadena();
   entrada.disconnect();
   efectos.forEach(({ salida }) => salida.disconnect());
   const final = activos.reduce<Tone.ToneAudioNode>((anterior, { efecto }) => {
     anterior.connect(efecto.entrada);
     return efecto.salida;
   }, entrada);
-  final.connect(volumen);
+  final.connect(mezcla);
 };
 
 // El navegador solo deja arrancar el audio dentro de un gesto; en táctil, al levantar el dedo.
@@ -89,5 +91,7 @@ export const atacar = (nota: string) => {
 };
 
 export const soltar = (nota: string) => void cadena?.instrumento.triggerRelease(nota);
+
+export const puntoDeGrabacion = () => obtenerCadena().mezcla;
 
 export const leerOnda = () => cadena?.analizador.getValue();
