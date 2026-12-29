@@ -1,77 +1,109 @@
 import { useStore } from '@nanostores/preact';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { interpretarTecla, OCTAVA_MAX, OCTAVA_MIN, TECLAS } from '../lib/teclado';
-import { $octava, $volumen, cambiarOctava, cambiarVolumen, cargarVolumen, tocarNota } from '../stores/teclado';
+import { activarAudio } from '../audio/motor';
+import { esDelPiano, midiDe, VISIBLES_MAX } from '../lib/piano';
+import { interpretarTecla } from '../lib/teclado';
+import { $ajustes, $octava, $sustain, $volumen, alternarDobles, alternarSustain, cambiarOctava, cambiarVolumen, cargarAjustes, levantar, pisarSustain, pulsar, soltarTodo } from '../stores/teclado';
+import { MapaPiano } from './MapaPiano';
 import { Perilla } from './Perilla';
+import { Teclas } from './Teclas';
 import { Visualizador } from './Visualizador';
 
-const POSICIONES = {
-  1: 'left-[calc(100%/7*1-4%)]',
-  2: 'left-[calc(100%/7*2-4%)]',
-  4: 'left-[calc(100%/7*4-4%)]',
-  5: 'left-[calc(100%/7*5-4%)]',
-  6: 'left-[calc(100%/7*6-4%)]',
-};
+// En vertical las teclas quedarían demasiado angostas con más.
+const VISIBLES_MAX_VERTICAL = 9;
+const BOTON = 'cursor-pointer whitespace-nowrap rounded-md border border-black px-3 py-2 text-sm font-bold text-fondo';
 
-const TECLA = 'flex cursor-pointer touch-manipulation select-none flex-col items-center justify-end gap-2 border border-black pb-2 font-bold';
-const BLANCA = `${TECLA} h-full min-w-0 flex-1 rounded-b-sm bg-tecla-clara text-fondo hover:bg-white active:bg-rosa data-[activa]:bg-rosa`;
-const NEGRA = `${TECLA} absolute top-0 z-1 h-3/5 w-[8%] rounded-b-sm bg-tecla-oscura text-xs text-white hover:bg-panel active:bg-turquesa active:text-fondo data-[activa]:bg-turquesa data-[activa]:text-fondo`;
-const BOTON_OCTAVA = 'size-10 cursor-pointer rounded-md border border-black bg-ambar text-xl font-bold text-fondo disabled:cursor-default disabled:opacity-40';
-
-export default function Teclado() {
-  const octava = useStore($octava);
+export default function Teclado({ children }: { children?: ComponentChildren }) {
+  const { dobles, teclados } = useStore($ajustes);
+  const sustain = useStore($sustain);
   const volumen = useStore($volumen);
 
-  const [activas, setActivas] = useState<string[]>([]);
+  const [vertical, setVertical] = useState(false);
+  const maximo = vertical ? VISIBLES_MAX_VERTICAL : VISIBLES_MAX;
 
   useEffect(() => {
-    cargarVolumen();
+    const consulta = matchMedia('(orientation: portrait)');
+    const actualizar = () => setVertical(consulta.matches);
+    actualizar();
+    consulta.addEventListener('change', actualizar);
+    return () => consulta.removeEventListener('change', actualizar);
+  }, []);
+
+  useEffect(() => {
+    cargarAjustes();
+
     const alPulsar = (e: KeyboardEvent) => {
-      // Sin esto, mantener una tecla agota las voces y Ctrl+F sonaría como nota.
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) pisarSustain(true);
+        return;
+      }
+      if (e.repeat) return;
       const accion = interpretarTecla(e.key);
       if (!accion) return;
-      if ('octava' in accion) cambiarOctava(accion.octava);
-      else {
-        tocarNota(accion.nota);
-        setActivas(actuales => [...actuales, accion.nota]);
-      }
+      if ('octava' in accion) return cambiarOctava(accion.octava);
+      const midi = midiDe(accion.nota, $octava.get());
+      if (esDelPiano(midi)) pulsar(e.code, midi);
     };
     const alSoltar = (e: KeyboardEvent) => {
-      const accion = interpretarTecla(e.key);
-      if (accion && 'nota' in accion) setActivas(actuales => actuales.filter(nota => nota !== accion.nota));
+      if (e.code === 'Space') {
+        e.preventDefault();
+        pisarSustain(false);
+        return;
+      }
+      levantar(e.code);
     };
-    // Al cambiar de ventana no llega el keyup.
-    const soltarTodas = () => setActivas([]);
-    window.addEventListener('keydown', alPulsar);
-    window.addEventListener('keyup', alSoltar);
-    window.addEventListener('blur', soltarTodas);
+    // Al cambiar de ventana o de app no llegan los finales de tecla ni de toque.
+    const callar = () => {
+      pisarSustain(false);
+      soltarTodo();
+    };
+
+    const escuchas = [
+      [window, 'keydown', alPulsar],
+      [window, 'keyup', alSoltar],
+      [window, 'blur', callar],
+      [document, 'visibilitychange', callar],
+      [window, 'pointerup', activarAudio],
+      [window, 'touchend', activarAudio],
+      [window, 'keydown', activarAudio],
+    ] as [EventTarget, string, EventListener][];
+    escuchas.forEach(([destino, tipo, fn]) => destino.addEventListener(tipo, fn));
     return () => {
-      window.removeEventListener('keydown', alPulsar);
-      window.removeEventListener('keyup', alSoltar);
-      window.removeEventListener('blur', soltarTodas);
+      escuchas.forEach(([destino, tipo, fn]) => destino.removeEventListener(tipo, fn));
+      callar();
     };
   }, []);
 
   return (
-    <div class="flex w-full max-w-150 flex-col gap-4 rounded-xl border border-black bg-panel p-3 sm:p-5">
-      <div class="flex items-center gap-3">
+    <>
+      <header class="flex items-center gap-2 border-b border-black bg-panel px-2 py-1">
+        {children}
         <Visualizador />
-        <Perilla etiqueta="Volumen" valor={volumen} onCambio={cambiarVolumen} />
+        <button type="button" class={`${BOTON} ${sustain ? 'bg-turquesa' : 'bg-tecla-clara'}`} aria-pressed={sustain} onClick={alternarSustain}>
+          Sustain
+        </button>
+        <button type="button" class={`${BOTON} bg-rosa portrait:hidden`} aria-label={dobles ? 'Usar un teclado' : 'Usar dos teclados'} onClick={alternarDobles}>
+          {dobles ? '2' : '1'}
+          <span class="hidden sm:inline">{dobles ? ' teclados' : ' teclado'}</span>
+        </button>
+        <Perilla etiqueta="Volumen" valor={volumen} onCambio={cambiarVolumen} compacta />
+      </header>
+      <p class="hidden px-2 py-1 text-center text-sm text-ambar portrait:block">Gira el teléfono para tocar más cómodo.</p>
+      {/* En vertical queda solo el teclado de abajo, el de la computadora. */}
+      <div class="flex min-h-0 flex-1 flex-col justify-center gap-1">
+        {teclados.map((teclado, i) => {
+          const vista = { inicio: teclado.inicio, visibles: Math.min(teclado.visibles, maximo) };
+          return (
+            <section key={i} class={`max-h-80 min-h-0 flex-1 flex-col px-1 ${i === 0 ? (dobles ? 'flex portrait:hidden' : 'hidden') : 'flex'}`}>
+              <MapaPiano indice={i} maximo={maximo} {...vista} />
+              <Teclas {...vista} />
+            </section>
+          );
+        })}
       </div>
-      <div class="flex items-center justify-center gap-4">
-        <button type="button" class={BOTON_OCTAVA} aria-label="Bajar octava" disabled={octava === OCTAVA_MIN} onClick={() => cambiarOctava(octava - 1)}>-</button>
-        <p class="text-xl">Octava: <output>{octava}</output></p>
-        <button type="button" class={BOTON_OCTAVA} aria-label="Subir octava" disabled={octava === OCTAVA_MAX} onClick={() => cambiarOctava(octava + 1)}>+</button>
-      </div>
-      <div class="relative flex h-50 w-full">
-        {TECLAS.map(t => (
-          <button key={t.nota} type="button" data-activa={activas.includes(t.nota) || undefined} class={'posicion' in t ? `${NEGRA} ${POSICIONES[t.posicion]}` : BLANCA} onClick={() => tocarNota(t.nota)}>
-            <span class="font-normal opacity-50">{t.tecla.toUpperCase()}</span>
-            <span>{t.nota}</span>
-          </button>
-        ))}
-      </div>
-    </div>
+    </>
   );
 }

@@ -5,9 +5,10 @@ import Teclado from '../components/Teclado';
 ---
 
 <Layout>
-  <main class="flex flex-col items-center gap-4 p-3 sm:p-5">
-    <BotonVolver />
-    <h1 class="text-3xl font-bold text-rosa">Teclado</h1>
-    <Teclado client:load />
+  <main class="flex h-dvh flex-col overflow-hidden">
+    <h1 class="sr-only">Teclado</h1>
+    <Teclado client:load>
+      <BotonVolver />
+    </Teclado>
   </main>
 </Layout>

@@ -9,4 +9,5 @@
   --color-ambar: #ffb627;
   --color-turquesa: #2ee6c5;
   --color-azul: #5aa9ff;
+  --shadow-hundida: inset 0 0 1.25rem 0.125rem rgb(0 0 0 / 0.65);
 }

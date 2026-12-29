@@ -30,5 +30,5 @@ export const Visualizador = () => {
     return () => cancelAnimationFrame(cuadro);
   }, []);
 
-  return <canvas ref={lienzo} width={600} height={80} class="h-16 w-full min-w-0 rounded-md border border-black bg-fondo text-turquesa" aria-hidden="true" />;
+  return <canvas ref={lienzo} width={600} height={80} class="h-9 w-full min-w-0 rounded-md border border-black bg-fondo text-turquesa" aria-hidden="true" />;
 };

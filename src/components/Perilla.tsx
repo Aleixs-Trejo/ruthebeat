@@ -4,11 +4,12 @@ interface Props {
   etiqueta: string;
   valor: number;
   onCambio: (valor: number) => void;
+  compacta?: boolean;
 }
 
 const PASOS: Record<string, number> = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5, PageUp: 20, PageDown: -20, Home: -100, End: 100 };
 
-export const Perilla = ({ etiqueta, valor, onCambio }: Props) => {
+export const Perilla = ({ etiqueta, valor, onCambio, compacta }: Props) => {
   const arrastre = useRef<{ y: number; valor: number } | null>(null);
   const soltar = () => (arrastre.current = null);
 
@@ -21,7 +22,7 @@ export const Perilla = ({ etiqueta, valor, onCambio }: Props) => {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={valor}
-        class="size-14 cursor-ns-resize touch-none select-none rounded-full text-rosa outline-offset-4"
+        class={`${compacta ? 'size-10' : 'size-14'} shrink-0 cursor-ns-resize touch-none select-none rounded-full text-rosa outline-offset-2`}
         onPointerDown={e => {
           e.currentTarget.setPointerCapture(e.pointerId);
           arrastre.current = { y: e.clientY, valor };
@@ -44,7 +45,7 @@ export const Perilla = ({ etiqueta, valor, onCambio }: Props) => {
           <line x1="20" y1="20" x2="20" y2="9" class="stroke-white" stroke-width="3" stroke-linecap="round" transform={`rotate(${valor * 2.7 - 135} 20 20)`} />
         </svg>
       </div>
-      <span class="text-xs">{etiqueta}</span>
+      <span class={compacta ? 'sr-only' : 'text-xs'}>{etiqueta}</span>
     </div>
   );
 };

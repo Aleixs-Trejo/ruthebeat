@@ -1,33 +1,109 @@
 import { atom } from 'nanostores';
-import { fijarVolumen, tocar } from '../audio/motor';
+import { atacar, fijarVolumen, soltar } from '../audio/motor';
+import { AJUSTES_INICIALES, CLAVE_AJUSTES, leerAjustes, type Ajustes } from '../lib/ajustes';
+import { indiceDeDo, limitarInicio, limitarVisibles, nombreNota } from '../lib/piano';
 import { limitarOctava, OCTAVA_INICIAL } from '../lib/teclado';
+import { crearVoces } from '../lib/voces';
 import { CLAVE_VOLUMEN, leerVolumen, limitarVolumen, VOLUMEN_INICIAL } from '../lib/volumen';
 
 export const $octava = atom(OCTAVA_INICIAL);
 export const $volumen = atom(VOLUMEN_INICIAL);
+export const $ajustes = atom<Ajustes>(AJUSTES_INICIALES);
+export const $pulsadas = atom<number[]>([]);
+export const $sustain = atom(false);
 
-export const cambiarOctava = (octava: number) => $octava.set(limitarOctava(octava));
+// El almacenamiento puede estar bloqueado (modo privado, permisos).
+const leer = (clave: string) => {
+  try {
+    return localStorage.getItem(clave);
+  } catch {
+    return null;
+  }
+};
+
+const guardar = (clave: string, valor: string) => {
+  try {
+    localStorage.setItem(clave, valor);
+  } catch {}
+};
+
+const voces = crearVoces({ atacar: midi => atacar(nombreNota(midi)), soltar: midi => soltar(nombreNota(midi)) });
+const publicar = () => $pulsadas.set(voces.pulsadas());
+
+export const pulsar = (fuente: string, midi: number) => {
+  voces.pulsar(fuente, midi);
+  publicar();
+};
+
+export const levantar = (fuente: string) => {
+  voces.levantar(fuente);
+  publicar();
+};
+
+export const soltarTodo = () => {
+  voces.soltarTodo();
+  publicar();
+};
+
+// El pedal puede venir del botón (fijo) o de la barra espaciadora (mientras se mantiene).
+let pedalFijo = false;
+let pedalMomentaneo = false;
+const aplicarPedal = () => {
+  const activo = pedalFijo || pedalMomentaneo;
+  $sustain.set(activo);
+  voces.sustain(activo);
+};
+
+export const alternarSustain = () => {
+  pedalFijo = !$sustain.get();
+  pedalMomentaneo = false;
+  aplicarPedal();
+};
+
+export const pisarSustain = (pisado: boolean) => {
+  pedalMomentaneo = pisado;
+  aplicarPedal();
+};
+
+const guardarAjustes = (ajustes: Ajustes) => {
+  $ajustes.set(ajustes);
+  guardar(CLAVE_AJUSTES, JSON.stringify(ajustes));
+};
+
+export const moverTeclado = (indice: number, cambio: { inicio?: number; visibles?: number }) => {
+  const actual = $ajustes.get();
+  const teclados = actual.teclados.map((teclado, i) => {
+    if (i !== indice) return teclado;
+    const visibles = limitarVisibles(cambio.visibles ?? teclado.visibles);
+    return { visibles, inicio: limitarInicio(cambio.inicio ?? teclado.inicio, visibles) };
+  });
+  guardarAjustes({ ...actual, teclados });
+};
+
+export const alternarDobles = () => {
+  // El teclado que se oculta no recibe el fin de sus toques.
+  soltarTodo();
+  guardarAjustes({ ...$ajustes.get(), dobles: !$ajustes.get().dobles });
+};
+
+// La octava de la computadora también lleva el teclado de abajo hasta ella.
+export const cambiarOctava = (octava: number) => {
+  $octava.set(limitarOctava(octava));
+  moverTeclado(1, { inicio: indiceDeDo($octava.get()) });
+};
 
 const aplicarVolumen = (valor: number) => {
   $volumen.set(valor);
   fijarVolumen(valor);
 };
 
-// El almacenamiento puede estar bloqueado (modo privado, permisos).
-export const cargarVolumen = () => {
-  try {
-    aplicarVolumen(leerVolumen(localStorage.getItem(CLAVE_VOLUMEN)));
-  } catch {
-    aplicarVolumen(VOLUMEN_INICIAL);
-  }
+export const cargarAjustes = () => {
+  aplicarVolumen(leerVolumen(leer(CLAVE_VOLUMEN)));
+  $ajustes.set(leerAjustes(leer(CLAVE_AJUSTES)));
 };
 
 export const cambiarVolumen = (valor: number) => {
   const limitado = limitarVolumen(valor);
   aplicarVolumen(limitado);
-  try {
-    localStorage.setItem(CLAVE_VOLUMEN, String(limitado));
-  } catch {}
+  guardar(CLAVE_VOLUMEN, String(limitado));
 };
-
-export const tocarNota = (nota: string) => tocar(`${nota}${$octava.get()}`);
