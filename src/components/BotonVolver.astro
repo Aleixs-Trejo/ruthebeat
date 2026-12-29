@@ -1,0 +1,10 @@
+<button type="button" id="volver" data-inicio={import.meta.env.BASE_URL}>Go Back</button>
+
+<script>
+  const boton = document.querySelector<HTMLButtonElement>('#volver')!;
+  boton.addEventListener('click', () => {
+    // Si se entró directo (o desde otro sitio), "atrás" sacaría de la app.
+    if (document.referrer.startsWith(location.origin) && history.length > 1) history.back();
+    else location.assign(boton.dataset.inicio!);
+  });
+</script>

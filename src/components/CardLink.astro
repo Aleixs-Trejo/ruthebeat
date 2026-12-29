@@ -1,0 +1,21 @@
+---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+  href: string;
+  img: ImageMetadata;
+  titulo: string;
+}
+
+const { href, img, titulo } = Astro.props;
+---
+
+<a href={href} class="rounded-2xl border-[medium] border-solid border-texto-secundario p-4">
+  <div class="flex flex-col items-center gap-2">
+    <figure class="flex aspect-square w-full max-w-80 shrink-0 select-none transition-all duration-300 group-hover:scale-104">
+      <Image src={img} alt={titulo} class="m-auto h-auto w-full max-w-full object-cover" />
+    </figure>
+    <h3 class="text-[clamp(1.5rem,3vw,2.25rem)]">{titulo}</h3>
+  </div>
+</a>

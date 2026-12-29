@@ -1,0 +1,13 @@
+---
+import Layout from '../layouts/Layout.astro';
+import BotonVolver from '../components/BotonVolver.astro';
+---
+
+<Layout>
+  <section>
+    <BotonVolver />
+    <h2 class="text-2xl">Drums</h2>
+    <p lang="es">Hola amigo curiosito, aún estoy chambeando en esta sección, por mientras puedes ir a: </p>
+    <a href={`${import.meta.env.BASE_URL}keyboard/`}>Keyboard</a>
+  </section>
+</Layout>
