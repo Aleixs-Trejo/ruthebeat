@@ -15,7 +15,14 @@ export const puntoDePista = () => {
 
 export const fijarVolumenPista = (volumen: number) => (puntoDePista().gain.value = volumen / 100);
 
-export const ahora = () => Tone.getContext().currentTime;
+// El reloj de la pantalla: mientras se genera audio, el contexto global es otro.
+let pantalla: ReturnType<typeof Tone.getContext> | undefined;
+
+export const ahora = () => {
+  const contexto = Tone.getContext();
+  if (!contexto.isOffline) pantalla = contexto;
+  return (pantalla ?? contexto).currentTime;
+};
 
 export const cargarAudio = async (archivo: Blob) => Tone.getContext().decodeAudioData(await archivo.arrayBuffer());
 

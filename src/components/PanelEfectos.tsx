@@ -1,8 +1,6 @@
-import { useStore } from '@nanostores/preact';
 import { RotateCcw, Sparkles, X } from 'lucide-preact';
 import { useRef } from 'preact/hooks';
-import { EFECTOS, textoControl } from '../lib/efectos';
-import { $efectos, ajustarEfecto, alternarEfecto, restablecerEfecto } from '../stores/teclado';
+import { alternar, EFECTOS, moverPerilla, restablecer, textoControl, type EstadoEfectos } from '../lib/efectos';
 import { BOTON, BOTON_ICONO } from './estilos';
 import { Perilla } from './Perilla';
 
@@ -13,8 +11,7 @@ const COLORES = {
   reverb: { perilla: 'text-azul', fondo: 'bg-azul' },
 };
 
-export const PanelEfectos = () => {
-  const efectos = useStore($efectos);
+export const PanelEfectos = ({ efectos, alCambiar }: { efectos: EstadoEfectos; alCambiar: (efectos: EstadoEfectos) => void }) => {
   const panel = useRef<HTMLDialogElement>(null);
   const encendidos = EFECTOS.filter(({ id }) => efectos[id].activo).length;
 
@@ -50,12 +47,12 @@ export const PanelEfectos = () => {
                 valor={valores[i]!}
                 color={activo ? COLORES[id].perilla : 'text-white/40'}
                 compacta
-                onCambio={valor => ajustarEfecto(id, i, valor)}
+                onCambio={valor => alCambiar(moverPerilla(efectos, id, i, valor))}
               />
             );
             return (
               <section key={id} class="flex flex-col items-center gap-1 rounded-lg border border-black bg-fondo p-2">
-                <button type="button" class={`${BOTON} w-full ${activo ? `${COLORES[id].fondo} text-fondo` : 'bg-panel text-white'}`} aria-pressed={activo} onClick={() => alternarEfecto(id)}>
+                <button type="button" class={`${BOTON} w-full ${activo ? `${COLORES[id].fondo} text-fondo` : 'bg-panel text-white'}`} aria-pressed={activo} onClick={() => alCambiar(alternar(efectos, id))}>
                   {nombre}
                 </button>
                 <div class="grid w-full grid-cols-2 justify-items-center">
@@ -63,7 +60,7 @@ export const PanelEfectos = () => {
                   {perilla(1)}
                 </div>
                 {perilla(2)}
-                <button type="button" class="flex size-8 cursor-pointer items-center justify-center rounded-md text-white/70 hover:text-white" aria-label={`Restablecer ${nombre}`} title="Restablecer" onClick={() => restablecerEfecto(id)}>
+                <button type="button" class="flex size-8 cursor-pointer items-center justify-center rounded-md text-white/70 hover:text-white" aria-label={`Restablecer ${nombre}`} title="Restablecer" onClick={() => alCambiar(restablecer(efectos, id))}>
                   <RotateCcw aria-hidden="true" size={16} />
                 </button>
               </section>

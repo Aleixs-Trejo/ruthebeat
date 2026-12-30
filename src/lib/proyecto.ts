@@ -2,6 +2,7 @@ import type { Kit } from './bateria';
 import type { EstadoEfectos } from './efectos';
 import type { IdInstrumento } from './instrumentos';
 import type { Nota } from './notas';
+import type { Secuencia } from './secuencia';
 
 export const PISTAS_MAXIMAS = 8;
 
@@ -17,9 +18,15 @@ export interface Pista {
   // Solo en las pistas de notas: el audio se genera a partir de ellas.
   notas?: Nota[];
   ajuste?: number;
+  // El BPM con el que se ajustó: cambiar el del proyecto no mueve la toma.
+  bpmAjuste?: number;
   instrumento?: IdInstrumento;
   kit?: Kit['id'];
   efectos?: EstadoEfectos;
+  // De -100 (izquierda) a 100 (derecha).
+  paneo?: number;
+  // Pista escrita en la cuadrícula: sus notas se derivan de aquí.
+  secuencia?: Secuencia;
 }
 
 export interface Proyecto {
@@ -27,6 +34,9 @@ export interface Proyecto {
   nombre: string;
   bpm: number | null;
   modificado: number;
+  // 0 a 100; sin valor, sin swing y a volumen completo.
+  swing?: number;
+  volumen?: number;
   pistas: Pista[];
 }
 
@@ -38,30 +48,67 @@ export const nuevoProyecto = (nombre: string, ahora: number): Proyecto => ({
   pistas: [],
 });
 
+// Si algo pasa del tope, baja todo por igual en lugar de recortar.
+export const normalizar = (canales: Float32Array[]) => {
+  let maximo = 1;
+  for (const canal of canales) for (const muestra of canal) maximo = Math.max(maximo, Math.abs(muestra));
+  if (maximo > 1) for (const canal of canales) canal.forEach((m, i) => (canal[i] = m / maximo));
+  return canales;
+};
+
+// Devuelve copias: la mezcla que se escucha no cambia.
+export const fundir = (canales: Float32Array[], frecuencia: number, entrada: number, salida: number) => {
+  // La cola muda del final no cuenta: el fundido caería en silencio.
+  let largo = canales[0]!.length;
+  while (largo && canales.every(c => Math.abs(c[largo - 1]!) < 0.001)) largo--;
+  return canales.map(original => {
+    const canal = original.slice();
+    const suben = Math.min(largo, Math.round(entrada * frecuencia));
+    const bajan = Math.min(largo, Math.round(salida * frecuencia));
+    for (let i = 0; i < suben; i++) canal[i]! *= i / suben;
+    for (let i = 0; i < bajan; i++) canal[largo - 1 - i]! *= i / bajan;
+    return canal;
+  });
+};
+
 export const audibles = <T extends Pick<Pista, 'silenciada' | 'sola'>>(pistas: T[]) => {
   const haySolas = pistas.some(p => p.sola && !p.silenciada);
   return pistas.filter(p => !p.silenciada && (!haySolas || p.sola));
 };
 
-export const mezclarPistas = (pistas: { canales: Float32Array[]; volumen: number; desfase: number }[], frecuencia: number) => {
+export const mezclarPistas = (pistas: { canales: Float32Array[]; volumen: number; desfase: number; paneo?: number }[], frecuencia: number) => {
   if (!pistas.length) return null;
   const desfases = pistas.map(p => Math.round((p.desfase / 1000) * frecuencia));
   const largo = Math.max(1, ...pistas.map((p, i) => p.canales[0]!.length + desfases[i]!));
   const mezcla = [new Float32Array(largo), new Float32Array(largo)];
-  pistas.forEach(({ canales, volumen }, i) => {
+  pistas.forEach(({ canales, volumen, paneo = 0 }, i) => {
     mezcla.forEach((salida, c) => {
       const canal = canales[c] ?? canales[0]!;
       const desfase = desfases[i]!;
-      for (let n = Math.max(0, desfase); n < canal.length + desfase; n++) salida[n]! += canal[n - desfase]! * (volumen / 100);
+      // Balance: al llevarla a un lado, el otro baja.
+      const ganancia = (volumen / 100) * Math.min(1, c ? 1 + paneo / 100 : 1 - paneo / 100);
+      for (let n = Math.max(0, desfase); n < canal.length + desfase; n++) salida[n]! += canal[n - desfase]! * ganancia;
     });
   });
-  let maximo = 1;
-  for (const canal of mezcla) for (const muestra of canal) maximo = Math.max(maximo, Math.abs(muestra));
-  if (maximo > 1) for (const canal of mezcla) canal.forEach((m, i) => (canal[i] = m / maximo));
-  return mezcla;
+  return normalizar(mezcla);
 };
 
 export const alinear = (canales: Float32Array[], adelanto: number) => canales.map(c => c.slice(adelanto));
 
 // Índices de muestra. El silencio inicial conserva la posición de la toma respecto de las demás pistas.
 export const recortarEnSitio = (canales: Float32Array[], desde: number, hasta: number) => canales.map(c => c.slice(0, hasta).fill(0, 0, desde));
+
+// De una pista guardada solo cambia lo generado; si ya no está (se borró), no vuelve.
+export const unirGeneradas = (guardadas: Pista[], generadas: { pista: Pista; nueva?: boolean }[]) => {
+  const lista = [...guardadas];
+  const escritas: string[] = [];
+  for (const { pista, nueva } of generadas) {
+    const i = lista.findIndex(p => p.id === pista.id);
+    const { nombre, secuencia, notas, instrumento, kit, efectos } = pista;
+    if (i >= 0) lista[i] = { ...lista[i]!, nombre, secuencia, notas, instrumento, kit, efectos };
+    else if (nueva) lista.push(pista);
+    else continue;
+    escritas.push(pista.id);
+  }
+  return { lista, escritas };
+};

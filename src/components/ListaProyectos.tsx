@@ -1,12 +1,16 @@
+import { confirmar } from '../stores/confirmacion';
 import { useStore } from '@nanostores/preact';
-import { FolderOpen, Plus, Trash } from 'lucide-preact';
-import { useState } from 'preact/hooks';
-import { $proyectos, borrarProyecto, crearProyecto, rutaEstudio } from '../stores/estudio';
+import { FolderOpen, Plus, Trash, Upload } from 'lucide-preact';
+import { useRef, useState } from 'preact/hooks';
+import { abrirArchivo } from '../stores/archivo';
+import { $ocupado, $proyectos, borrarProyecto, crearProyecto, rutaEstudio } from '../stores/estudio';
 import { BOTON, BOTON_ICONO } from './estilos';
 
 export const ListaProyectos = () => {
   const proyectos = useStore($proyectos);
   const [nombre, setNombre] = useState('');
+  const ocupado = useStore($ocupado);
+  const archivo = useRef<HTMLInputElement>(null);
 
   return (
     <div class="flex flex-col gap-4">
@@ -32,6 +36,21 @@ export const ListaProyectos = () => {
           Crear
         </button>
       </form>
+      <button type="button" class={`${BOTON} self-center bg-turquesa text-fondo`} disabled={ocupado} onClick={() => archivo.current!.click()}>
+        <Upload aria-hidden="true" size={18} />
+        {ocupado ? 'Abriendo…' : 'Abrir archivo'}
+      </button>
+      <input
+        ref={archivo}
+        type="file"
+        accept=".ruthebeat"
+        class="hidden"
+        onChange={e => {
+          const elegido = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (elegido) void abrirArchivo(elegido);
+        }}
+      />
       {proyectos?.length === 0 && <p class="text-center text-sm text-white/70">Aún no tienes proyectos.</p>}
       <ul class="flex flex-col gap-2">
         {proyectos?.map(p => (
@@ -48,7 +67,7 @@ export const ListaProyectos = () => {
               class={`${BOTON_ICONO} bg-tecla-clara text-fondo`}
               aria-label={`Borrar ${p.nombre}`}
               title="Borrar"
-              onClick={() => confirm(`¿Borrar «${p.nombre}» y sus pistas? No se puede recuperar.`) && void borrarProyecto(p.id)}
+              onClick={async () => (await confirmar(`¿Borrar «${p.nombre}» y sus pistas? No se puede recuperar.`, 'Borrar')) && void borrarProyecto(p.id)}
             >
               <Trash aria-hidden="true" size={18} />
             </button>

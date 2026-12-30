@@ -1,4 +1,4 @@
-import { PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
+import { PISTAS_MAXIMAS, unirGeneradas, type Pista, type Proyecto } from '../lib/proyecto';
 
 const PROYECTOS = 'proyectos';
 const AUDIOS = 'audios';
@@ -97,4 +97,34 @@ export const leerAudio = (idPista: string) =>
   transaccion('readonly', (_, audios) => {
     const pedido = audios.get(idPista);
     return () => pedido.result as Blob | undefined;
+  });
+
+// Guarda un proyecto abierto de un archivo, con sus audios; si reemplaza a otro, borra los audios viejos.
+export const importar = (proyecto: Proyecto, generadas: { id: string; audio: Blob }[]) =>
+  transaccion('readwrite', (proyectos, audios) => {
+    const pedido = proyectos.get(proyecto.id);
+    pedido.onsuccess = () => {
+      (pedido.result as Proyecto | undefined)?.pistas.forEach(p => audios.delete(p.id));
+      generadas.forEach(g => audios.put(g.audio, g.id));
+      proyectos.put(proyecto);
+    };
+    return () => {};
+  });
+
+// Solo escribe lo que cambió: el resto pudo modificarse en otra pestaña. false: el proyecto ya no existe.
+export const cambiarDatos = (id: string, cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' | 'swing' | 'volumen'>>) =>
+  cambiar(id, proyecto => ({ ...proyecto, ...cambio }));
+
+export const cambiarDatosDePista = (id: string, idPista: string, cambio: Partial<Pista>) =>
+  cambiar(id, proyecto =>
+    proyecto.pistas.some(p => p.id === idPista) ? { ...proyecto, pistas: proyecto.pistas.map(p => (p.id === idPista ? { ...p, ...cambio } : p)) } : null,
+  );
+
+// BPM, pistas y sus audios: se guarda todo o nada.
+export const guardarConAudio = (idProyecto: string, cambio: Partial<Pick<Proyecto, 'bpm' | 'swing'>>, generadas: { pista: Pista; audio: Blob; nueva?: boolean }[]) =>
+  cambiar(idProyecto, (proyecto, audios) => {
+    const { lista, escritas } = unirGeneradas(proyecto.pistas, generadas);
+    if (lista.length > PISTAS_MAXIMAS) return null;
+    generadas.filter(g => escritas.includes(g.pista.id)).forEach(g => audios.put(g.audio, g.pista.id));
+    return { ...proyecto, ...cambio, pistas: lista };
   });

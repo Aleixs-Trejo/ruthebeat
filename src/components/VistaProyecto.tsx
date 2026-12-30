@@ -1,15 +1,34 @@
 import { useStore } from '@nanostores/preact';
-import { Download, Drum, Pause, Piano, Play, Upload } from 'lucide-preact';
+import { Download, Drum, Save, Grid3x3, Pause, Piano, Play, Rows3, SlidersHorizontal, Upload } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { reloj } from '../lib/grabacion';
+import { marcaDeEditor } from '../lib/cancion';
 import { limitarBpm } from '../lib/pista';
-import { PISTAS_MAXIMAS, type Proyecto } from '../lib/proyecto';
-import { $mezcla, $ocupado, $ondas, $posicion, $sonando, buscar, cambiarProyecto, cargarArchivo, detener, exportar, posicionActual, reproducir } from '../stores/estudio';
+import { PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
+import { $mezcla, $ocupado, $ondas, $posicion, $sonando, buscar, cambiarBpm, cambiarProyecto, cambiarSwing, cargarArchivo, borradorDePista, detener, exportar, posicionActual, reproducir } from '../stores/estudio';
+import { guardarArchivo } from '../stores/archivo';
+import { AlSoltar } from './AlSoltar';
 import { BOTON, BOTON_ICONO } from './estilos';
+import { EditorPista } from './EditorPista';
 import { FilaPista } from './FilaPista';
+import { Medidor } from './Medidor';
 import { Onda } from './Onda';
+import { Pestanas } from './Pestanas';
+import { VistaCancion } from './VistaCancion';
 
 const base = import.meta.env.BASE_URL;
+
+const SWINGS = [
+  { valor: 0, nombre: 'No' },
+  { valor: 33, nombre: 'Suave' },
+  { valor: 66, nombre: 'Medio' },
+  { valor: 100, nombre: 'Fuerte' },
+];
+const FUNDIDO_MAXIMO = 30;
+const PESTANAS = [
+  { id: 'mezcla', nombre: 'Mezcla', Icono: SlidersHorizontal },
+  { id: 'cancion', nombre: 'Canción', Icono: Rows3 },
+] as const;
 
 export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
   const mezcla = useStore($mezcla);
@@ -21,6 +40,11 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
   // Lo que se está escribiendo; null cuando el campo no tiene el foco.
   const [bpm, setBpm] = useState<string | null>(null);
   const archivo = useRef<HTMLInputElement>(null);
+  const [editando, setEditando] = useState<{ pista: Pista; nueva: boolean; marcaInicial?: number } | null>(null);
+  const [pestana, setPestana] = useState<(typeof PESTANAS)[number]['id']>('mezcla');
+  // Texto: con el foco, los campos pueden quedar vacíos.
+  const [fundidos, setFundidos] = useState({ entrada: '0', salida: '0' });
+  const segundos = (texto: string) => Math.min(FUNDIDO_MAXIMO, Math.max(0, Number(texto) || 0));
   const llena = proyecto.pistas.length >= PISTAS_MAXIMAS;
 
   useEffect(() => {
@@ -34,6 +58,10 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
     return () => cancelAnimationFrame(cuadro);
   }, [sonando]);
 
+  const escribirPista = (origen: 'teclado' | 'bateria') => {
+    const pista = borradorDePista(origen);
+    if (pista) setEditando({ pista, nueva: true });
+  };
   const duracion = mezcla?.buffer.duration ?? 0;
   const cabeza = Math.min(duracion, sonando ? viva : posicion);
   const grabar = (ruta: string, Icono: typeof Piano, nombre: string) =>
@@ -45,7 +73,9 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
     );
 
   return (
-    <div class="flex flex-col gap-3">
+    <>
+    {/* Mientras se genera audio no se edita nada: se perdería al guardar. */}
+    <fieldset disabled={ocupado} class="flex min-w-0 flex-col gap-3">
       <div class="flex flex-wrap gap-2">
         <input
           type="text"
@@ -73,11 +103,19 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
             onFocus={e => setBpm(e.currentTarget.value)}
             onInput={e => setBpm(e.currentTarget.value)}
             onBlur={() => {
-              void cambiarProyecto({ bpm: limitarBpm(Number(bpm)) });
+              void cambiarBpm(limitarBpm(Number(bpm)));
               setBpm(null);
             }}
             onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
           />
+        </label>
+        <label class="flex items-center gap-1 text-sm font-bold" title="Atrasa los contratiempos de las pistas escritas">
+          Swing
+          <select class="min-h-10 cursor-pointer rounded-md border border-black bg-turquesa px-2 font-bold text-fondo" value={proyecto.swing ?? 0} onChange={e => cambiarSwing(Number(e.currentTarget.value))}>
+            {SWINGS.map(s => (
+              <option key={s.valor} value={s.valor}>{s.nombre}</option>
+            ))}
+          </select>
         </label>
       </div>
 
@@ -92,11 +130,34 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
           <span class="w-10 shrink-0 text-right text-sm tabular-nums">{reloj(cabeza)}</span>
         </div>
       )}
+      {mezcla && <Medidor buffer={mezcla.buffer} segundos={sonando ? cabeza : duracion} />}
+
+      <Pestanas etiqueta="Vista del proyecto" pestanas={[...PESTANAS]} activa={pestana} alCambiar={setPestana}>
+      {pestana === 'cancion' ? (
+        <VistaCancion
+          proyecto={proyecto}
+          cabeza={cabeza}
+          alAbrir={(pista, segundo) => {
+            detener();
+            setEditando({ pista, nueva: false, marcaInicial: marcaDeEditor(segundo - pista.desfase / 1000, proyecto.bpm ?? 120, pista.secuencia!.compases) });
+          }}
+        />
+      ) : (
+      <>
+      {mezcla && (
+        <div class="flex flex-col gap-1">
+          <AlSoltar etiqueta="General" valor={proyecto.volumen ?? 100} minimo={0} maximo={100} paso={1} unidad="%" alAplicar={volumen => cambiarProyecto({ volumen })} />
+          {mezcla.tope && <p class="text-xs text-ambar">Las pistas juntas pasaban del máximo: la mezcla se bajó sola.</p>}
+        </div>
+      )}
 
       {proyecto.pistas.length === 0 && <p class="text-center text-sm text-white/70">Agrega la primera pista.</p>}
       <ul class="flex flex-col gap-2">
         {proyecto.pistas.map(pista => (
-          <FilaPista key={pista.id} pista={pista} onda={ondas[pista.id] ?? []} bpm={proyecto.bpm} ocupado={ocupado} />
+          <FilaPista key={pista.id} pista={pista} onda={ondas[pista.id] ?? []} bpm={proyecto.bpm}
+            ocupado={ocupado}
+            alEditar={() => setEditando({ pista, nueva: false })}
+          />
         ))}
       </ul>
 
@@ -122,18 +183,53 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
             />
           </>
         )}
+        {!llena &&
+          (['bateria', 'teclado'] as const).map(origen => (
+            <button key={origen} type="button" class={`${BOTON} bg-turquesa text-fondo`} disabled={ocupado} onClick={() => escribirPista(origen)}>
+              <Grid3x3 aria-hidden="true" size={18} />
+              {origen === 'bateria' ? 'Escribir batería' : 'Escribir teclado'}
+            </button>
+          ))}
         {llena && <p class="text-sm text-white/70">El proyecto llegó a {PISTAS_MAXIMAS} pistas.</p>}
       </div>
 
-      <div role="group" aria-label="Exportar" class="flex flex-wrap justify-center gap-2 border-t border-black pt-3">
+      <div role="group" aria-label="Exportar" class="flex flex-wrap items-center justify-center gap-2 border-t border-black pt-3">
+        <div class="flex w-full flex-wrap justify-center gap-x-4 gap-y-2">
+          {(['entrada', 'salida'] as const).map(lado => (
+            <label key={lado} class="flex items-center gap-1 text-sm font-bold">
+              {lado === 'entrada' ? 'Fundido de entrada' : 'de salida'} (s)
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min={0}
+                max={FUNDIDO_MAXIMO}
+                class="min-h-10 w-16 rounded-md border border-black bg-tecla-clara px-2 text-right text-base text-fondo tabular-nums"
+                value={fundidos[lado]}
+                onFocus={e => Number(e.currentTarget.value) === 0 && setFundidos({ ...fundidos, [lado]: '' })}
+                onInput={e => setFundidos({ ...fundidos, [lado]: e.currentTarget.value })}
+                onBlur={e => setFundidos({ ...fundidos, [lado]: String(segundos(e.currentTarget.value)) })}
+              />
+            </label>
+          ))}
+        </div>
         {(['mp3', 'wav'] as const).map(f => (
-          <button key={f} type="button" class={`${BOTON} bg-rosa text-fondo`} disabled={!mezcla || ocupado} onClick={() => exportar(f)}>
+          <button key={f} type="button" class={`${BOTON} bg-rosa text-fondo`} disabled={!mezcla || ocupado} onClick={() => exportar(f, segundos(fundidos.entrada), segundos(fundidos.salida))}>
             <Download aria-hidden="true" size={18} />
             {f.toUpperCase()}
           </button>
         ))}
+        <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} disabled={ocupado} title="Guarda el proyecto para respaldarlo o compartirlo" onClick={() => guardarArchivo(proyecto)}>
+          <Save aria-hidden="true" size={18} />
+          Proyecto
+        </button>
       </div>
+      </>
+      )}
+      </Pestanas>
       <p aria-live="polite" class={ocupado ? 'text-center text-sm text-ambar' : 'sr-only'}>{ocupado ? 'Preparando…' : ''}</p>
-    </div>
+    </fieldset>
+      {editando && <EditorPista key={editando.pista.id} {...editando} bpm={proyecto.bpm ?? 120} swing={proyecto.swing ?? 0} alCerrar={() => setEditando(null)} />}
+    </>
   );
 };

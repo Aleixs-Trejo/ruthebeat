@@ -1,0 +1,372 @@
+import { Eraser, Metronome, Minus, Pause, Play, Plus, Redo2, Repeat, Undo2 } from 'lucide-preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { activarAudio } from '../audio/motor';
+import { cargarMuestras, fijarKit, tocar } from '../audio/bateria';
+import { iniciarMetronomo } from '../audio/pista';
+import { prepararBucle, sonarDesde, sonarNota } from '../audio/bucle';
+import { KITS, leerKit, PIEZAS } from '../lib/bateria';
+import { efectosIniciales, type EstadoEfectos } from '../lib/efectos';
+import { crearHistorial, deshacer, iguales, registrar, rehacer } from '../lib/historial';
+import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento } from '../lib/instrumentos';
+import { nombreNota } from '../lib/piano';
+import type { Pista } from '../lib/proyecto';
+import { casillasFuera, CASILLAS_POR_COMPAS, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia } from '../lib/secuencia';
+import { confirmar } from '../stores/confirmacion';
+import { detener, guardarSecuencia } from '../stores/estudio';
+import { avisar } from '../stores/toast';
+import { Cuadricula, type Fila } from './Cuadricula';
+import { BOTON, BOTON_ICONO, VENTANA } from './estilos';
+import { PanelEfectos } from './PanelEfectos';
+import { VentanaTramo } from './VentanaTramo';
+
+const filasDe = (bateria: boolean, octava: number): Fila[] =>
+  bateria
+    ? PIEZAS.map(p => ({ clave: p.id, nombre: p.nombre, pieza: p.id }))
+    : // De Si a Do: lo agudo arriba.
+      Array.from({ length: 12 }, (_, i) => {
+        const midi = (octava + 1) * 12 + 11 - i;
+        const nombre = nombreNota(midi);
+        return { clave: nombre, nombre, midi, oscura: nombre.includes('#') };
+      });
+
+const SELECTOR = 'min-h-10 min-w-0 cursor-pointer rounded-md border border-black bg-turquesa px-2 font-bold text-fondo';
+
+// La pista llega sin guardar si es nueva: solo existe al pulsar Guardar.
+export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerrar }: { pista: Pista; nueva: boolean; bpm: number; swing: number; marcaInicial?: number; alCerrar: () => void }) => {
+  const [inicial] = useState(() => ({ ...pista, secuencia: pista.secuencia ?? secuenciaVacia(), efectos: pista.efectos ?? efectosIniciales() }));
+  const [historial, setHistorial] = useState(() => crearHistorial(inicial));
+  const borrador = historial.actual;
+  // Las perillas mandan muchos cambios seguidos: cuentan como uno.
+  const ultimoEfecto = useRef(0);
+  const [octava, setOctava] = useState(() => {
+    const primera = inicial.secuencia.casillas.find(c => c.midi)?.midi;
+    return primera ? Math.min(7, Math.max(1, Math.floor(primera / 12) - 1)) : 4;
+  });
+  const [escuchando, setEscuchando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const dialogo = useRef<HTMLDialogElement>(null);
+  // casillas: el largo del bucle que suena.
+  const sonando = useRef<(ReturnType<typeof sonarDesde> & { casillas: number }) | undefined>(undefined);
+  // El último audio generado y con qué se generó.
+  const generado = useRef<{ clave: unknown[]; bucle: Awaited<ReturnType<typeof prepararBucle>> } | undefined>(undefined);
+  const [posicion, setPosicion] = useState<() => number>();
+  // Casilla desde la que seguirá (puede ir a medias): así no se mueve al cambiar el largo.
+  const [marca, setMarca] = useState(() => marcaInicial * inicial.secuencia.compases * CASILLAS_POR_COMPAS);
+  const cabeza = useRef(marca);
+  const [salto, setSalto] = useState(0);
+  const [fuerza, setFuerza] = useState(1);
+  const [metronomo, setMetronomo] = useState(false);
+  const bateria = pista.origen === 'bateria';
+  const { secuencia } = borrador;
+  const casillas = secuencia.compases * CASILLAS_POR_COMPAS;
+  const cambiar = (cambio: Partial<typeof inicial>, sigue = false) => {
+    const perilla = !!cambio.efectos && Date.now() - ultimoEfecto.current < 800;
+    ultimoEfecto.current = cambio.efectos ? Date.now() : 0;
+    setHistorial(h => registrar(h, { ...h.actual, ...cambio }, sigue || perilla));
+  };
+  // El nombre tiene su propio deshacer en el campo: no entra en el historial.
+  const renombrar = (nombre: string) => setHistorial(h => ({ ...h, actual: { ...h.actual, nombre } }));
+  const recorrer = (paso: typeof deshacer) => {
+    ultimoEfecto.current = 0;
+    setHistorial(h => {
+      const nuevo = paso(h);
+      return nuevo === h ? h : { ...nuevo, actual: { ...nuevo.actual, nombre: h.actual.nombre } };
+    });
+  };
+
+  const callar = () => {
+    sonando.current?.detener();
+    sonando.current = undefined;
+    setPosicion(undefined);
+  };
+
+  const anotar = (donde: number) => {
+    cabeza.current = donde;
+    setMarca(donde);
+  };
+
+  const pausar = () => {
+    if (sonando.current) anotar(sonando.current.posicion() * sonando.current.casillas);
+    callar();
+    setEscuchando(false);
+  };
+
+  const buscar = (fraccion: number) => {
+    const donde = fraccion * casillas;
+    if (donde === cabeza.current && !sonando.current) return;
+    callar();
+    anotar(donde);
+    setSalto(n => n + 1);
+  };
+
+  useEffect(() => {
+    detener();
+    dialogo.current!.showModal();
+    if (bateria) cargarMuestras().catch(() => avisar('No se pudieron cargar los sonidos.'));
+    return () => sonando.current?.detener();
+  }, []);
+
+  useEffect(() => {
+    if (bateria) fijarKit(KITS.find(k => k.id === borrador.kit) ?? KITS[0]!);
+  }, [borrador.kit]);
+
+  // Cada cambio rehace el audio y sigue por donde iba; se espera a que dejes de marcar.
+  useEffect(() => {
+    if (!escuchando) return;
+    const clave = [secuencia, borrador.efectos, borrador.instrumento, borrador.kit];
+    const listo = generado.current?.clave.every((v, i) => v === clave[i]) ? generado.current.bucle : undefined;
+    let vigente = true;
+    const espera = setTimeout(
+      async () => {
+        try {
+          const bucle = listo ?? (await prepararBucle(borrador, bpm, swing));
+          generado.current = { clave, bucle };
+          if (!vigente) return;
+          if (sonando.current) anotar(sonando.current.posicion() * sonando.current.casillas);
+          callar();
+          sonando.current = { ...sonarDesde(bucle, (cabeza.current % casillas) / casillas), casillas };
+          setPosicion(() => sonando.current!.posicion);
+        } catch {
+          if (!vigente) return;
+          pausar();
+          avisar('No se pudo generar el audio.');
+        }
+      },
+      listo ? 0 : 300,
+    );
+    return () => {
+      vigente = false;
+      clearTimeout(espera);
+    };
+  }, [escuchando, salto, secuencia, borrador.efectos, borrador.instrumento, borrador.kit]);
+
+  // La vuelta mide tiempos enteros: el clic no se descuadra al repetir.
+  useEffect(() => {
+    if (!metronomo || !posicion) return;
+    return iniciarMetronomo({ posicion: 0, primero: 0, tiempo: 60 / bpm }, sonando.current!.ancla);
+  }, [metronomo, posicion]);
+
+  const cancelar = async () => {
+    if (guardando) return;
+    if (!iguales(borrador, inicial) && !(await confirmar('¿Descartar los cambios?', 'Descartar'))) return;
+    alCerrar();
+  };
+
+  const guardar = async () => {
+    pausar();
+    setGuardando(true);
+    const sinCambios = !nueva && iguales(borrador, inicial);
+    const hecho = sinCambios || (await guardarSecuencia({ ...borrador, nombre: borrador.nombre.trim() || pista.nombre }));
+    setGuardando(false);
+    if (hecho) alCerrar();
+  };
+
+  const cambiarCompases = async (compases: number) => {
+    if (casillasFuera(secuencia, compases) && !(await confirmar('Se quitarán las notas de los compases que sobran.', 'Quitar'))) return false;
+    cambiar({ secuencia: fijarCompases(secuencia, compases) });
+    return true;
+  };
+
+  const repetir = async (desde: number, hasta: number, veces: number) => {
+    const copia = copiarCompases(secuencia, desde, hasta, veces);
+    if (copia.secuencia === secuencia) return avisar(`La pista admite ${COMPASES_MAXIMOS} compases.`);
+    if (copia.pisa && !(await confirmar('Se reemplazarán las notas de los compases siguientes.', 'Reemplazar'))) return;
+    cambiar({ secuencia: copia.secuencia });
+  };
+
+  const alternarEscucha = () => (escuchando ? pausar() : setEscuchando(true));
+
+  const atajos = useRef<(e: KeyboardEvent) => void>(undefined);
+  atajos.current = e => {
+    const destino = e.target as Element;
+    // Con otra ventana abierta encima, o escribiendo, las teclas son de ahí.
+    const otra = destino.closest('dialog') ?? dialogo.current;
+    if (guardando || otra !== dialogo.current || destino.matches('input, select, textarea')) return;
+    const tecla = e.key.toLowerCase();
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat && e.type === 'keydown') alternarEscucha();
+    } else if (e.type === 'keydown' && (e.ctrlKey || e.metaKey) && (tecla === 'z' || tecla === 'y')) {
+      e.preventDefault();
+      recorrer(tecla === 'y' || e.shiftKey ? rehacer : deshacer);
+    }
+  };
+
+  // En la ventana: el foco puede quedar en el fondo. keyup evita que el espacio pulse además el botón enfocado.
+  useEffect(() => {
+    const oir = (e: KeyboardEvent) => atajos.current!(e);
+    window.addEventListener('keydown', oir);
+    window.addEventListener('keyup', oir);
+    return () => {
+      window.removeEventListener('keydown', oir);
+      window.removeEventListener('keyup', oir);
+    };
+  }, []);
+
+  const flecha = `${BOTON_ICONO} bg-tecla-clara text-fondo`;
+
+  return (
+    <dialog
+      ref={dialogo}
+      aria-label="Editor de pista"
+      class={VENTANA}
+      onCancel={e => {
+        e.preventDefault();
+        void cancelar();
+      }}
+      onKeyDown={e => {
+        // Escape dentro del panel de efectos cierra solo el panel.
+        if (e.key !== 'Escape' || (e.target as Element).closest('dialog') !== dialogo.current) return;
+        e.preventDefault();
+        void cancelar();
+      }}
+      // El navegador puede cerrarlo sin preguntar (Atrás en Android): se reabre y se pregunta.
+      onClose={() => {
+        dialogo.current!.showModal();
+        void cancelar();
+      }}
+    >
+      <div class="flex flex-col gap-3" inert={guardando}>
+        <input
+          type="text"
+          aria-label="Nombre de la pista"
+          maxLength={40}
+          autoComplete="off"
+          class="min-h-10 w-full rounded-md border border-black bg-fondo px-2 text-base font-bold"
+          value={borrador.nombre}
+          onInput={e => renombrar(e.currentTarget.value)}
+        />
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <select
+            class={SELECTOR}
+            aria-label={bateria ? 'Kit' : 'Instrumento'}
+            value={bateria ? borrador.kit : borrador.instrumento}
+            onChange={e => cambiar(bateria ? { kit: leerKit(e.currentTarget.value) } : { instrumento: leerInstrumento(e.currentTarget.value) })}
+          >
+            {(bateria ? KITS : INSTRUMENTOS).map(o => (
+              <option key={o.id} value={o.id}>{o.nombre}</option>
+            ))}
+          </select>
+          {bateria && (
+            <div role="group" aria-label="Fuerza de los golpes" class="flex gap-1">
+              {FUERZAS.map(f => (
+                <button key={f.valor} type="button" class={`${BOTON} ${fuerza === f.valor ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`} aria-pressed={fuerza === f.valor} onClick={() => setFuerza(f.valor)}>
+                  {f.nombre}
+                </button>
+              ))}
+            </div>
+          )}
+          <PanelEfectos efectos={borrador.efectos} alCambiar={(efectos: EstadoEfectos) => cambiar({ efectos })} />
+          <label class="flex items-center gap-2">
+            Compases
+            <input
+              key={secuencia.compases}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={COMPASES_MAXIMOS}
+              class="min-h-10 w-16 rounded-md border border-black bg-fondo px-2 text-right text-base tabular-nums"
+              defaultValue={secuencia.compases}
+              onBlur={async e => {
+                const campo = e.currentTarget;
+                const compases = fijarCompases(secuenciaVacia(), Number(campo.value)).compases;
+                campo.value = String(compases);
+                if (compases !== secuencia.compases && !(await cambiarCompases(compases))) campo.value = String(secuencia.compases);
+              }}
+              onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
+            />
+          </label>
+          <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} disabled={secuencia.compases >= COMPASES_MAXIMOS} onClick={() => cambiarCompases(secuencia.compases + 1)}>
+            <Plus aria-hidden="true" size={18} />
+            Compás
+          </button>
+          <VentanaTramo
+            nombre="Repetir"
+            titulo="Copiar a continuación"
+            Icono={Repeat}
+            compases={secuencia.compases}
+            propuesto={compasesEscritos(secuencia)}
+            conVeces
+            aviso={(desde, hasta, veces) => {
+              // Mismo tope que al copiar: no pasar de la pista más larga.
+              const tramo = hasta - desde + 1;
+              const copias = Math.min(veces, Math.floor((COMPASES_MAXIMOS - hasta) / tramo));
+              return copias < 1 ? `No caben más: el máximo son ${COMPASES_MAXIMOS} compases.` : `La copia quedará del compás ${hasta + 1} al ${hasta + copias * tramo}.`;
+            }}
+            alAceptar={repetir}
+          />
+          <VentanaTramo
+            nombre="Limpiar"
+            titulo="Borrar notas"
+            Icono={Eraser}
+            compases={secuencia.compases}
+            propuesto={secuencia.compases}
+            aviso={(desde, hasta) => `Se borrarán las notas del compás ${desde} al ${hasta}${hasta === secuencia.compases ? ' (el final)' : ''}.`}
+            alAceptar={(desde, hasta) => cambiar({ secuencia: limpiarCompases(secuencia, desde, hasta) })}
+          />
+          {!bateria && (
+            <div class="flex items-center gap-2">
+              <button type="button" class={flecha} aria-label="Bajar octava" disabled={octava <= 1} onClick={() => setOctava(octava - 1)}>
+                <Minus aria-hidden="true" size={18} />
+              </button>
+              <span>Octava {octava}</span>
+              <button type="button" class={flecha} aria-label="Subir octava" disabled={octava >= 7} onClick={() => setOctava(octava + 1)}>
+                <Plus aria-hidden="true" size={18} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <Cuadricula
+          secuencia={secuencia}
+          teclas={!bateria}
+          posicion={posicion}
+          marca={Math.min(marca, casillas - 1) / casillas}
+          alBuscar={buscar}
+          filas={filasDe(bateria, octava)}
+          fuerza={fuerza}
+          alCambiar={(nueva, sigue) => cambiar({ secuencia: nueva }, sigue)}
+          alPoner={fila => {
+            // Con el bucle sonando no hace falta la muestra suelta.
+            if (escuchando) return;
+            if (fila.pieza) tocar(PIEZAS.find(p => p.id === fila.pieza)!, fuerza);
+            else void sonarNota(borrador.instrumento ?? INSTRUMENTO_INICIAL, fila.midi!);
+          }}
+        />
+
+        <div class="flex flex-wrap justify-between gap-2">
+          <div class="flex gap-2">
+            <button type="button" class={`${BOTON} bg-turquesa text-fondo`} title="Barra espaciadora" onClick={alternarEscucha}>
+              {escuchando ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}
+              {escuchando ? 'Pausar' : 'Escuchar'}
+            </button>
+            <button
+              type="button"
+              class={`${BOTON_ICONO} ${metronomo ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`}
+              aria-label="Metrónomo"
+              title="Metrónomo"
+              aria-pressed={metronomo}
+              onClick={() => {
+                void activarAudio();
+                setMetronomo(!metronomo);
+              }}
+            >
+              <Metronome aria-hidden="true" size={18} />
+            </button>
+            <button type="button" class={flecha} aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!historial.pasado.length} onClick={() => recorrer(deshacer)}>
+              <Undo2 aria-hidden="true" size={18} />
+            </button>
+            <button type="button" class={flecha} aria-label="Rehacer" title="Rehacer (Ctrl+Y)" disabled={!historial.futuro.length} onClick={() => recorrer(rehacer)}>
+              <Redo2 aria-hidden="true" size={18} />
+            </button>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} disabled={guardando} onClick={cancelar}>Cancelar</button>
+            <button type="button" class={`${BOTON} bg-ambar text-fondo`} disabled={guardando} onClick={guardar}>{guardando ? 'Preparando…' : 'Guardar'}</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+  );
+};

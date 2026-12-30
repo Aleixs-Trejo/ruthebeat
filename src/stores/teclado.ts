@@ -1,6 +1,6 @@
 import { atom } from 'nanostores';
 import { aplicarEfectos, atacar, fijarInstrumento, fijarVolumen, soltar } from '../audio/motor';
-import { CLAVE_EFECTOS, EFECTOS, efectosIniciales, leerEfectos, type EstadoEfectos, type IdEfecto } from '../lib/efectos';
+import { CLAVE_EFECTOS, efectosIniciales, leerEfectos, type EstadoEfectos } from '../lib/efectos';
 import { AJUSTES_INICIALES, CLAVE_AJUSTES, leerAjustes, type Ajustes } from '../lib/ajustes';
 import { CLAVE_INSTRUMENTO, INSTRUMENTO_INICIAL, leerInstrumento, type IdInstrumento } from '../lib/instrumentos';
 import { indiceDeDo, limitarInicio, limitarVisibles, nombreNota } from '../lib/piano';
@@ -143,12 +143,6 @@ const publicarEfectos = (efectos: EstadoEfectos) => {
   aplicarEfectos(efectos);
 };
 
-const guardarEfecto = (id: IdEfecto, cambio: Partial<EstadoEfectos[IdEfecto]>) => {
-  const efectos = { ...$efectos.get(), [id]: { ...$efectos.get()[id], ...cambio } };
-  publicarEfectos(efectos);
-  guardar(claveEfectos, JSON.stringify(efectos));
-};
-
 // La batería guarda sus efectos aparte de los del teclado.
 let claveEfectos = CLAVE_EFECTOS;
 
@@ -158,15 +152,10 @@ export const cargarSonido = (clave = CLAVE_EFECTOS) => {
   aplicarVolumen(leerVolumen(leer(CLAVE_VOLUMEN)));
 };
 
-export const alternarEfecto = (id: IdEfecto) => guardarEfecto(id, { activo: !$efectos.get()[id].activo });
-
-export const ajustarEfecto = (id: IdEfecto, indice: number, valor: number) =>
-  // Mover una perilla enciende el efecto: apagado no se oiría nada.
-  guardarEfecto(id, { activo: true, valores: $efectos.get()[id].valores.map((v, i) => (i === indice ? limitarVolumen(valor) : v)) });
-
-// Vuelve las perillas a su valor inicial sin apagar el efecto.
-export const restablecerEfecto = (id: IdEfecto) =>
-  guardarEfecto(id, { valores: EFECTOS.find(e => e.id === id)!.controles.map(c => c.inicial) });
+export const fijarEfectos = (efectos: EstadoEfectos) => {
+  publicarEfectos(efectos);
+  guardar(claveEfectos, JSON.stringify(efectos));
+};
 
 export const cargarAjustes = () => {
   cargarSonido();

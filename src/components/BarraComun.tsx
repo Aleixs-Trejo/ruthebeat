@@ -7,11 +7,12 @@ import { $cuenta, $toma } from '../stores/grabacion';
 import { $metronomo, cargarSincronia, silenciar } from '../stores/pista';
 import { rutaEstudio } from '../stores/estudio';
 import { $sesion, abrirSesion } from '../stores/sesion';
-import { $volumen, cambiarVolumen } from '../stores/teclado';
+import { $efectos, $volumen, cambiarVolumen, fijarEfectos } from '../stores/teclado';
 import { BOTON } from './estilos';
 import { BotonGrabar } from './BotonGrabar';
 import { PanelEfectos } from './PanelEfectos';
 import { Perilla } from './Perilla';
+import { Confirmacion } from './Confirmacion';
 import { Toaster } from './Toaster';
 import { VentanaGrabacion } from './VentanaGrabacion';
 import { BotonesTransporte, BotonPista } from './VentanaPista';
@@ -30,6 +31,7 @@ interface Props {
 
 export const BarraComun = ({ volver, children }: Props) => {
   const volumen = useStore($volumen);
+  const efectos = useStore($efectos);
   const cuenta = useStore($cuenta);
   const sesion = useStore($sesion);
 
@@ -72,12 +74,13 @@ export const BarraComun = ({ volver, children }: Props) => {
         </div>
         <div role="group" aria-label="Sonido" class="flex min-w-0 flex-1 items-center justify-end gap-1 md:flex-none portrait:basis-full">
           {children}
-          <PanelEfectos />
+          <PanelEfectos efectos={efectos} alCambiar={fijarEfectos} />
           <Perilla etiqueta="Volumen" valor={volumen} onCambio={cambiarVolumen} compacta ocultarEtiqueta />
         </div>
       </header>
       <VentanaGrabacion />
       <Toaster />
+      <Confirmacion />
       <p aria-live="assertive" class={cuenta ? 'pointer-events-none fixed inset-0 z-10 flex items-center justify-center text-9xl font-black text-ambar drop-shadow-[0_2px_8px_black]' : 'sr-only'}>{cuenta}</p>
     </>
   );

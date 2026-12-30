@@ -40,3 +40,14 @@ export const leerEfectos = (guardado: string | null): EstadoEfectos => {
   }
   return efectos;
 };
+
+const cambiarEfecto = (estado: EstadoEfectos, id: IdEfecto, cambio: Partial<EstadoEfectos[IdEfecto]>): EstadoEfectos => ({ ...estado, [id]: { ...estado[id], ...cambio } });
+
+export const alternar = (estado: EstadoEfectos, id: IdEfecto) => cambiarEfecto(estado, id, { activo: !estado[id].activo });
+
+// Mover una perilla enciende el efecto: apagado no se oiría nada.
+export const moverPerilla = (estado: EstadoEfectos, id: IdEfecto, indice: number, valor: number) =>
+  cambiarEfecto(estado, id, { activo: true, valores: estado[id].valores.map((v, i) => (i === indice ? limitar(valor) : v)) });
+
+// Vuelve las perillas a su valor inicial sin apagar el efecto.
+export const restablecer = (estado: EstadoEfectos, id: IdEfecto) => cambiarEfecto(estado, id, { valores: EFECTOS.find(e => e.id === id)!.controles.map(c => c.inicial) });

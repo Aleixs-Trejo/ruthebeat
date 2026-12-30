@@ -5,7 +5,7 @@ import { INSTRUMENTO_INICIAL } from '../lib/instrumentos';
 import { ajustar, type Nota } from '../lib/notas';
 import { nombreNota } from '../lib/piano';
 import { PISTA_MAXIMA } from '../lib/pista';
-import type { Pista } from '../lib/proyecto';
+import { normalizar, type Pista } from '../lib/proyecto';
 import { cargarMuestras, crearBateria } from './bateria';
 import { FABRICAS_EFECTOS } from './efectos';
 import { crearInstrumento } from './instrumentos';
@@ -36,30 +36,50 @@ const cadena = async (pista: Pista) => {
 };
 
 // Vuelve a tocar las notas de la pista sin sonar en los parlantes.
-export const generar = async (pista: Pista, bpm: number | null) => {
+const renderizar = async (pista: Pista, bpm: number | null, largo: number) => {
   const notas: Nota[] = ajustar(pista.notas!, bpm, pista.ajuste ?? 0);
   const fin = Math.max(0, ...notas.map(n => n.inicio + n.duracion));
   if (pista.origen === 'bateria') await cargarMuestras();
-  const audio = await Tone.Offline(
-    async () => {
-      const entrada = await cadena(pista);
-      if (pista.origen === 'bateria') {
-        const bateria = crearBateria(entrada);
-        bateria.fijarKit(KITS.find(k => k.id === pista.kit) ?? KITS[0]!);
-        // En orden, para que el hi-hat cerrado corte al abierto que ya sonaba.
-        for (const n of [...notas].sort((a, b) => a.inicio - b.inicio)) {
-          const pieza = PIEZAS.find(p => p.id === n.pieza);
-          if (pieza) bateria.tocar(pieza, n.fuerza ?? 1, n.inicio);
+  // Si algo falla dentro, Tone.Offline deja puesto el contexto de generar.
+  const original = Tone.getContext();
+  let audio;
+  try {
+    audio = await Tone.Offline(
+      async () => {
+        const entrada = await cadena(pista);
+        if (pista.origen === 'bateria') {
+          const bateria = crearBateria(entrada);
+          bateria.fijarKit(KITS.find(k => k.id === pista.kit) ?? KITS[0]!);
+          // En orden, para que el hi-hat cerrado corte al abierto que ya sonaba.
+          for (const n of [...notas].sort((a, b) => a.inicio - b.inicio)) {
+            const pieza = PIEZAS.find(p => p.id === n.pieza);
+            if (pieza) bateria.tocar(pieza, n.fuerza ?? 1, n.inicio);
+          }
+        } else {
+          const instrumento = (await crearInstrumento(pista.instrumento ?? INSTRUMENTO_INICIAL)).connect(entrada);
+          for (const n of notas) instrumento.triggerAttackRelease(nombreNota(n.midi!), Math.max(0.05, n.duracion), n.inicio);
         }
-      } else {
-        const instrumento = (await crearInstrumento(pista.instrumento ?? INSTRUMENTO_INICIAL)).connect(entrada);
-        for (const n of notas) instrumento.triggerAttackRelease(nombreNota(n.midi!), Math.max(0.05, n.duracion), n.inicio);
-      }
-    },
-    Math.min(PISTA_MAXIMA, fin + COLA),
-    2,
-    Tone.getContext().sampleRate,
-  );
+      },
+      Math.min(PISTA_MAXIMA, Math.max(largo, fin + COLA)),
+      2,
+      Tone.getContext().sampleRate,
+    );
+  } finally {
+    Tone.setContext(original);
+  }
   const buffer = audio.get()!;
-  return { canales: [buffer.getChannelData(0), buffer.getChannelData(1)], frecuencia: buffer.sampleRate };
+  // Con acentos puede pasar del tope; el WAV lo recortaría.
+  return { canales: normalizar([buffer.getChannelData(0), buffer.getChannelData(1)]), frecuencia: buffer.sampleRate };
 };
+
+let cola: Promise<unknown> = Promise.resolve();
+
+// Tone.Offline cambia el contexto global: lo que crea audio va de uno en uno.
+export const enTurno = <T>(hacer: () => Promise<T>) => {
+  const turno = cola.then(hacer, hacer);
+  cola = turno.catch(() => {});
+  return turno;
+};
+
+// largo: duración mínima, para que un patrón conserve sus silencios finales.
+export const generar = (pista: Pista, bpm: number | null, largo = 0) => enTurno(() => renderizar(pista, bpm, largo));

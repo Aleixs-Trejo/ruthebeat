@@ -4,6 +4,7 @@ import { useEffect } from 'preact/hooks';
 import { $proyecto, cargarEstudio, detener, rutaEstudio } from '../stores/estudio';
 import { BOTON } from './estilos';
 import { ListaProyectos } from './ListaProyectos';
+import { Confirmacion } from './Confirmacion';
 import { Toaster } from './Toaster';
 import { VistaProyecto } from './VistaProyecto';
 
@@ -32,6 +33,7 @@ export default function Estudio() {
       </nav>
       {proyecto ? <VistaProyecto proyecto={proyecto} /> : <ListaProyectos />}
       <Toaster />
+      <Confirmacion />
     </>
   );
 }

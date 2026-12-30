@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { alinear, audibles, mezclarPistas, nuevoProyecto, recortarEnSitio, type Pista } from './proyecto';
+import { alinear, audibles, fundir, mezclarPistas, nuevoProyecto, recortarEnSitio, unirGeneradas, type Pista } from './proyecto';
 
 const pista = (cambio: Partial<Pista>): Pista => ({ id: 'a', nombre: 'a', origen: 'teclado', volumen: 100, silenciada: false, sola: false, desfase: 0, ...cambio });
 const onda = (...m: number[]) => Float32Array.from(m);
@@ -44,4 +44,31 @@ test('alinear quita el retraso del inicio', () => {
 
 test('recortar en sitio calla lo de fuera sin mover lo de dentro', () => {
   expect(recortarEnSitio([onda(1, 2, 3, 4)], 1, 3).map(c => [...c])).toEqual([[0, 2, 3]]);
+});
+
+test('al guardar lo generado no revive una pista borrada ni pisa lo editado', () => {
+  const guardadas = [pista({ id: 'a', volumen: 30 })];
+  const unidas = unirGeneradas(guardadas, [
+    { pista: pista({ id: 'a', volumen: 100, notas: [] }) },
+    { pista: pista({ id: 'borrada' }) },
+    { pista: pista({ id: 'n' }), nueva: true },
+  ]);
+  expect(unidas.lista.map(p => [p.id, p.volumen])).toEqual([['a', 30], ['n', 100]]);
+  expect(unidas.lista[0]!.notas).toEqual([]);
+  expect(unidas.escritas).toEqual(['a', 'n']);
+});
+
+test('el paneo reparte la pista entre los dos lados', () => {
+  const [izq, der] = mezclarPistas([{ canales: [onda(0.5)], volumen: 100, desfase: 0, paneo: 100 }], 1000)!;
+  expect([izq![0], der![0]]).toEqual([0, 0.5]);
+});
+
+test('los fundidos suben desde cero y bajan hasta cero sin tocar el original', () => {
+  const original = onda(1, 1, 1, 1, 1);
+  expect([...fundir([original], 2, 1, 1)[0]!]).toEqual([0, 0.5, 1, 0.5, 0]);
+  expect(original[0]).toBe(1);
+});
+
+test('el fundido de salida termina donde termina el sonido, no en la cola muda', () => {
+  expect([...fundir([onda(1, 1, 1, 1, 0, 0)], 2, 0, 1)[0]!]).toEqual([1, 1, 0.5, 0, 0, 0]);
 });

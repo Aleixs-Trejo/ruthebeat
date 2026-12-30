@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { EFECTOS, efectosIniciales, escalar, leerEfectos } from './efectos';
+import { EFECTOS, efectosIniciales, escalar, leerEfectos, alternar, moverPerilla, restablecer } from './efectos';
 
 test('cada efecto tiene dos perillas y una mezcla, apagado de inicio', () => {
   expect(EFECTOS.map(e => e.id)).toEqual(['distorsion', 'chorus', 'eco', 'reverb']);
@@ -26,4 +26,13 @@ test('cualquier basura vuelve a lo predeterminado', () => {
   for (const valor of [null, '', 'x', 'null', '[]', '{"eco":5}', '{"eco":{"activo":"si","valores":["a",null]}}']) {
     expect(leerEfectos(valor)).toEqual(efectosIniciales());
   }
+});
+
+test('encender, mover y restablecer no cambian el estado original', () => {
+  const base = efectosIniciales();
+  const movido = moverPerilla(base, 'eco', 0, 140);
+  expect(movido.eco).toEqual({ activo: true, valores: [100, 60, 70] });
+  expect(alternar(movido, 'eco').eco.activo).toBe(false);
+  expect(restablecer(movido, 'eco').eco).toEqual({ activo: true, valores: [30, 60, 70] });
+  expect(base.eco.activo).toBe(false);
 });

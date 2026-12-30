@@ -18,11 +18,12 @@ export const cargarPistas = async (proyecto: Proyecto, cache = new Map<string, A
   return cache;
 };
 
-// null cuando no hay nada que suene.
-export const mezclaDe = (proyecto: Proyecto, buffers: Map<string, AudioBuffer>) => {
+// null cuando no hay pistas que mezclar. completa: las que no suenan también cuentan para la duración.
+export const mezclaDe = (proyecto: Proyecto, buffers: Map<string, AudioBuffer>, completa = false) => {
+  const suenan = audibles(proyecto.pistas);
   const contexto = Tone.getContext();
   const canales = mezclarPistas(
-    audibles(proyecto.pistas).map(p => ({ canales: canalesDe(buffers.get(p.id)!), volumen: p.volumen, desfase: p.desfase })),
+    (completa ? proyecto.pistas : suenan).map(p => ({ canales: canalesDe(buffers.get(p.id)!), volumen: suenan.includes(p) ? (p.volumen * (proyecto.volumen ?? 100)) / 100 : 0, desfase: p.desfase, paneo: p.paneo })),
     contexto.sampleRate,
   );
   if (!canales) return null;

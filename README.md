@@ -23,6 +23,7 @@ Instrumentos musicales en el navegador, para móvil y escritorio. Toca, graba y 
 - Volumen, silencio, solo y ajuste de entrada por pista.
 - Lo grabado guarda sus notas: se puede ajustar al ritmo y cambiar de instrumento o kit después.
 - Exporta la canción en MP3 o WAV. Los proyectos se guardan en el dispositivo.
+- Escribir pistas de batería o teclado en una cuadrícula de 4/4, hasta 64 compases, cada una con su instrumento o kit y sus efectos.
 
 ## En teclado y batería
 - **Efectos:** distorsión, chorus, eco y reverb.

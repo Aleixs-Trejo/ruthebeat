@@ -1,3 +1,4 @@
+import { confirmar } from '../stores/confirmacion';
 import { useStore } from '@nanostores/preact';
 import { ArrowLeftFromLine, ArrowRightFromLine, Clock, Download, FileMusic, Pause, Play, Plus, Scissors, Share2, Trash, X } from 'lucide-preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -132,8 +133,8 @@ const Contenido = ({ toma }: { toma: Audio }) => {
     setTimeout(volverAlProyecto, 100);
   };
 
-  const cerrar = () => {
-    if (guardado || confirm('¿Descartar la grabación? No se puede recuperar.')) descartarToma();
+  const cerrar = async () => {
+    if (guardado || (await confirmar('¿Descartar la grabación? No se puede recuperar.', 'Descartar'))) descartarToma();
   };
 
   const buscar = (segundos: number) => {
