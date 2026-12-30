@@ -1,6 +1,7 @@
 import { atom } from 'nanostores';
 import { activarAudio } from '../audio/motor';
 import { ahora, cargarAudio, fijarVolumenPista, iniciarMetronomo, sonarPista } from '../audio/pista';
+import type { Mapa } from '../lib/compas';
 import { moverFin, moverInicio, picos } from '../lib/grabacion';
 import { limitarBpm, PISTA_MAXIMA, posicionEnPista, primerSonido, primerTiempo, SINCRONIA_MAXIMA, type Tramo } from '../lib/pista';
 import { avisar } from './toast';
@@ -12,6 +13,8 @@ export const $pista = atom<{ nombre: string; buffer: AudioBuffer; onda: number[]
 export const $cargandoPista = atom(false);
 export const $detectando = atom(false);
 export const $bpm = atom<number | null>(null);
+// El del proyecto, al grabar para el Estudio.
+export const $compas = atom<Mapa | undefined>(undefined);
 export const $repetir = atom(false);
 // Recorte de la canción; su inicio es el primer tiempo.
 export const $tramo = atom<Tramo>({ inicio: 0, fin: 0 });
@@ -41,6 +44,7 @@ const metronomo = () => {
       posicion: enPista ? desde : 0,
       primero: enPista ? $tramo.get().inicio : 0,
       tiempo: 60 / bpm,
+      compas: $compas.get(),
       tramo: enPista && $repetir.get() ? $tramo.get() : undefined,
     },
     ancla,
@@ -168,6 +172,7 @@ export const cargarPista = async (archivo: File) => {
     $repetir.set(false);
     // El BPM de la canción anterior no sirve para esta.
     cambiarBpm(null);
+    $compas.set(undefined);
     $pista.set({ nombre: archivo.name, buffer, onda: picos(canales, 160) });
     void detectarBpm(true);
   } catch {

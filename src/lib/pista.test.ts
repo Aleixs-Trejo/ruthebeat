@@ -63,3 +63,8 @@ test('lleva el primer tiempo detectado a donde empieza la música', () => {
   // Un golpe apenas antes del primer sonido detectado sigue contando.
   expect(primerTiempo(0.5, 0.5, 0.52)).toBeCloseTo(0.5);
 });
+
+test('con compases el clic acentúa cada uno y sigue sus tiempos', () => {
+  const clics = clicsEntre(0, 2.6, { posicion: 0, primero: 0, tiempo: 0.5, compas: { general: '6/8' } });
+  expect(clics.map(c => [c.en, c.acento])).toEqual([[0, true], [0.75, false], [1.5, true], [2.25, false]]);
+});

@@ -1,3 +1,5 @@
+import { barrasDe, type Mapa } from './compas';
+
 export const PISTA_MAXIMA = 480;
 export const SINCRONIA_MAXIMA = 400;
 
@@ -12,6 +14,8 @@ export interface Rejilla {
   primero: number;
   tiempo: number;
   tramo?: Tramo;
+  // Sin él, 4/4.
+  compas?: Mapa;
 }
 
 export const limitarBpm = (bpm: number) => (bpm > 0 ? Math.round(Math.min(240, Math.max(40, bpm)) * 100) / 100 : null);
@@ -35,14 +39,24 @@ export const primerSonido = (canales: Float32Array[], frecuencia: number) => {
 };
 
 // Clics entre dos instantes medidos desde que arrancó la reproducción.
-export const clicsEntre = (desde: number, hasta: number, { posicion, primero, tiempo, tramo }: Rejilla) => {
+export const clicsEntre = (desde: number, hasta: number, { posicion, primero, tiempo, tramo, compas }: Rejilla) => {
+  // El compás más corto tiene dos negras: con esto alcanza hasta donde se pide.
+  const delMapa =
+    compas &&
+    barrasDe(compas, Math.ceil((posicion + hasta + (tramo?.fin ?? 0)) / (2 * tiempo)) + 1).flatMap(b => b.tiempos.map((t, i) => ({ en: primero + (t.inicio / 12) * tiempo, acento: i === 0 })));
   const clics: { en: number; acento: boolean }[] = [];
   const repite = tramo && posicion < tramo.fin;
   let comienzo = 0;
   let inicio = posicion;
   while (comienzo <= hasta) {
     const largo = repite ? tramo.fin - inicio : Infinity;
-    for (let n = Math.ceil((inicio - primero) / tiempo - 1e-6); ; n++) {
+    for (const { en: segundo, acento } of delMapa ?? []) {
+      const dentro = segundo - inicio;
+      const en = comienzo + dentro;
+      if (dentro >= largo - 1e-6 || en > hasta + 1e-6) break;
+      if (dentro >= -1e-6 && en >= desde - 1e-6) clics.push({ en: Math.max(0, en), acento });
+    }
+    for (let n = Math.ceil((inicio - primero) / tiempo - 1e-6); !delMapa; n++) {
       const dentro = primero + n * tiempo - inicio;
       const en = comienzo + dentro;
       if (dentro >= largo - 1e-6 || en > hasta + 1e-6) break;

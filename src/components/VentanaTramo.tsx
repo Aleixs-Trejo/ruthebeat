@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-preact';
+import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { COMPASES_MAXIMOS } from '../lib/secuencia';
 import { BOTON } from './estilos';
@@ -11,13 +12,16 @@ interface Props {
   // Hasta qué compás se propone al abrir.
   propuesto: number;
   conVeces?: boolean;
+  disabled?: boolean;
+  // Más campos, debajo de los compases.
+  children?: ComponentChildren;
   // Lo que va a pasar, dicho antes de aceptar.
   aviso: (desde: number, hasta: number, veces: number) => string;
   alAceptar: (desde: number, hasta: number, veces: number) => void;
 }
 
 // Ventana para hacer algo sobre un tramo de compases.
-export const VentanaTramo = ({ nombre, titulo, Icono, compases, propuesto, conVeces, aviso, alAceptar }: Props) => {
+export const VentanaTramo = ({ nombre, titulo, Icono, compases, propuesto, conVeces, disabled, children, aviso, alAceptar }: Props) => {
   const ventana = useRef<HTMLDialogElement>(null);
   // Texto: con el foco, los campos pueden quedar vacíos.
   const [campos, setCampos] = useState({ desde: '1', hasta: '1', veces: '1' });
@@ -50,6 +54,7 @@ export const VentanaTramo = ({ nombre, titulo, Icono, compases, propuesto, conVe
         type="button"
         class={`${BOTON} bg-tecla-clara text-fondo`}
         aria-haspopup="dialog"
+        disabled={disabled}
         onClick={() => {
           setCampos({ desde: '1', hasta: String(propuesto), veces: '1' });
           ventana.current!.showModal();
@@ -68,6 +73,7 @@ export const VentanaTramo = ({ nombre, titulo, Icono, compases, propuesto, conVe
           {campo('desde', 'Del compás', compases)}
           {campo('hasta', 'Al compás', compases)}
           {conVeces && campo('veces', 'Veces', COMPASES_MAXIMOS)}
+          {children}
           <p aria-live="polite" class="text-sm text-white/70">
             {aviso(desde, hasta, veces)}
           </p>

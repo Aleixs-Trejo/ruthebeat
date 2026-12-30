@@ -2,15 +2,16 @@ import { Eraser, Metronome, Minus, Pause, Play, Plus, Redo2, Repeat, Undo2 } fro
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { activarAudio } from '../audio/motor';
 import { cargarMuestras, fijarKit, tocar } from '../audio/bateria';
-import { iniciarMetronomo } from '../audio/pista';
+import { iniciarClics } from '../audio/pista';
 import { prepararBucle, sonarDesde, sonarNota } from '../audio/bucle';
+import { clicsDe, clicsEnBucle } from '../lib/cancion';
 import { KITS, leerKit, PIEZAS } from '../lib/bateria';
 import { efectosIniciales, type EstadoEfectos } from '../lib/efectos';
 import { crearHistorial, deshacer, iguales, registrar, rehacer } from '../lib/historial';
 import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento } from '../lib/instrumentos';
 import { nombreNota } from '../lib/piano';
 import type { Pista } from '../lib/proyecto';
-import { casillasFuera, CASILLAS_POR_COMPAS, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia } from '../lib/secuencia';
+import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, dividir, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia, type Division } from '../lib/secuencia';
 import { confirmar } from '../stores/confirmacion';
 import { detener, guardarSecuencia } from '../stores/estudio';
 import { avisar } from '../stores/toast';
@@ -28,6 +29,13 @@ const filasDe = (bateria: boolean, octava: number): Fila[] =>
         const nombre = nombreNota(midi);
         return { clave: nombre, nombre, midi, oscura: nombre.includes('#') };
       });
+
+const MODOS: { valor: Division | null; nombre: string }[] = [
+  { valor: null, nombre: 'Mover línea' },
+  { valor: 4, nombre: 'Semicorcheas' },
+  { valor: 3, nombre: 'Tresillo' },
+  { valor: 6, nombre: 'Seisillo' },
+];
 
 const SELECTOR = 'min-h-10 min-w-0 cursor-pointer rounded-md border border-black bg-turquesa px-2 font-bold text-fondo';
 
@@ -51,14 +59,15 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
   const generado = useRef<{ clave: unknown[]; bucle: Awaited<ReturnType<typeof prepararBucle>> } | undefined>(undefined);
   const [posicion, setPosicion] = useState<() => number>();
   // Casilla desde la que seguirá (puede ir a medias): así no se mueve al cambiar el largo.
-  const [marca, setMarca] = useState(() => marcaInicial * inicial.secuencia.compases * CASILLAS_POR_COMPAS);
+  const [marca, setMarca] = useState(() => marcaInicial * partesDe(inicial.secuencia));
   const cabeza = useRef(marca);
   const [salto, setSalto] = useState(0);
   const [fuerza, setFuerza] = useState(1);
   const [metronomo, setMetronomo] = useState(false);
+  const [modo, setModo] = useState<Division | null>(null);
   const bateria = pista.origen === 'bateria';
   const { secuencia } = borrador;
-  const casillas = secuencia.compases * CASILLAS_POR_COMPAS;
+  const casillas = partesDe(secuencia);
   const cambiar = (cambio: Partial<typeof inicial>, sigue = false) => {
     const perilla = !!cambio.efectos && Date.now() - ultimoEfecto.current < 800;
     ultimoEfecto.current = cambio.efectos ? Date.now() : 0;
@@ -143,7 +152,9 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
   // La vuelta mide tiempos enteros: el clic no se descuadra al repetir.
   useEffect(() => {
     if (!metronomo || !posicion) return;
-    return iniciarMetronomo({ posicion: 0, primero: 0, tiempo: 60 / bpm }, sonando.current!.ancla);
+    const clics = clicsDe(secuencia, bpm);
+    const vuelta = (partesDe(secuencia) * 5) / bpm;
+    return iniciarClics((desde, hasta) => clicsEnBucle(clics, vuelta, desde, hasta), sonando.current!.ancla);
   }, [metronomo, posicion]);
 
   const cancelar = async () => {
@@ -170,8 +181,19 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
   const repetir = async (desde: number, hasta: number, veces: number) => {
     const copia = copiarCompases(secuencia, desde, hasta, veces);
     if (copia.secuencia === secuencia) return avisar(`La pista admite ${COMPASES_MAXIMOS} compases.`);
-    if (copia.pisa && !(await confirmar('Se reemplazarán las notas de los compases siguientes.', 'Reemplazar'))) return;
+    const avisos = [copia.pisa && 'Se reemplazarán las notas de los compases siguientes.', copia.recorta && 'Parte de la copia no cabe en un compás más corto.'].filter(Boolean);
+    if (avisos.length && !(await confirmar(avisos.join(' '), 'Copiar'))) return;
     cambiar({ secuencia: copia.secuencia });
+  };
+
+  const aplicarDivision = async (desde: number, hasta: number) => {
+    const cambio = dividir(secuencia, desde, hasta, modo!);
+    if (cambio.secuencia === secuencia) {
+      if (tiemposDe(secuencia).slice(desde, hasta + 1).every(t => t.largo !== 12)) avisar('En 6/8 y 12/8 los tiempos van en semicorcheas.');
+      return;
+    }
+    if (cambio.pierde && !(await confirmar('Algunas notas caen en la misma casilla y se perderán.', 'Cambiar'))) return;
+    cambiar({ secuencia: cambio.secuencia });
   };
 
   const alternarEscucha = () => (escuchando ? pausar() : setEscuchando(true));
@@ -318,7 +340,18 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
           )}
         </div>
 
+        <div role="group" aria-label="Qué hace la regla" class="flex flex-wrap items-center gap-1 text-sm">
+          {MODOS.map(m => (
+            <button key={m.nombre} type="button" class={`${BOTON} ${modo === m.valor ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`} aria-pressed={modo === m.valor} onClick={() => setModo(m.valor)}>
+              {m.nombre}
+            </button>
+          ))}
+          {modo && <span class="text-white/70">Toca los números de arriba de la cuadrícula.</span>}
+        </div>
+
         <Cuadricula
+          modo={modo}
+          alDividir={aplicarDivision}
           secuencia={secuencia}
           teclas={!bateria}
           posicion={posicion}

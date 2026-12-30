@@ -9,7 +9,7 @@ import { notasEnTramo } from '../lib/notas';
 import { $kit } from './bateria';
 import { $efectos, $instrumento } from './teclado';
 import { rutaEstudio } from './estudio';
-import { $bpm, $metronomo, $pista, $posicion, $tramo } from './pista';
+import { $bpm, $compas, $metronomo, $pista, $posicion, $tramo } from './pista';
 import { avisar } from './toast';
 
 // El proyecto para el que se está grabando; null fuera del Estudio.
@@ -27,6 +27,7 @@ export const abrirSesion = async (id: string) => {
       $pista.set({ nombre: proyecto.nombre, buffer, onda: picos(canalesDe(buffer), 160) });
     }
     $bpm.set(proyecto.bpm);
+    $compas.set(proyecto.compas);
     $metronomo.set(!!proyecto.bpm);
   } catch {
     avisar('No se pudieron cargar las pistas del proyecto.');

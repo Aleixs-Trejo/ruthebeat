@@ -1,11 +1,13 @@
 import { useStore } from '@nanostores/preact';
-import { Download, Drum, Save, Grid3x3, Pause, Piano, Play, Rows3, SlidersHorizontal, Upload } from 'lucide-preact';
+import { Download, Drum, Ruler, Save, Grid3x3, Pause, Piano, Play, Rows3, SlidersHorizontal, Upload } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { COMPASES, type IdCompas } from '../lib/compas';
 import { reloj } from '../lib/grabacion';
 import { marcaDeEditor } from '../lib/cancion';
 import { limitarBpm } from '../lib/pista';
+import { COMPASES_MAXIMOS, reacomodar, secuenciaVacia } from '../lib/secuencia';
 import { PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
-import { $mezcla, $ocupado, $ondas, $posicion, $sonando, buscar, cambiarBpm, cambiarProyecto, cambiarSwing, cargarArchivo, borradorDePista, detener, exportar, posicionActual, reproducir } from '../stores/estudio';
+import { $mezcla, $ocupado, $ondas, $posicion, $sonando, buscar, cambiarBpm, cambiarCompas, cambiarProyecto, cambiarSwing, cargarArchivo, borradorDePista, detener, exportar, posicionActual, reproducir } from '../stores/estudio';
 import { guardarArchivo } from '../stores/archivo';
 import { AlSoltar } from './AlSoltar';
 import { BOTON, BOTON_ICONO } from './estilos';
@@ -14,6 +16,7 @@ import { FilaPista } from './FilaPista';
 import { Medidor } from './Medidor';
 import { Onda } from './Onda';
 import { Pestanas } from './Pestanas';
+import { VentanaTramo } from './VentanaTramo';
 import { VistaCancion } from './VistaCancion';
 
 const base = import.meta.env.BASE_URL;
@@ -25,6 +28,8 @@ const SWINGS = [
   { valor: 100, nombre: 'Fuerte' },
 ];
 const FUNDIDO_MAXIMO = 30;
+const SELECTOR_COMPAS = 'min-h-10 cursor-pointer rounded-md border border-black bg-turquesa px-2 font-bold text-fondo disabled:opacity-50';
+const OPCIONES_COMPAS = COMPASES.map(c => <option key={c.id} value={c.id}>{c.id}</option>);
 const PESTANAS = [
   { id: 'mezcla', nombre: 'Mezcla', Icono: SlidersHorizontal },
   { id: 'cancion', nombre: 'Canción', Icono: Rows3 },
@@ -45,6 +50,13 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
   // Texto: con el foco, los campos pueden quedar vacíos.
   const [fundidos, setFundidos] = useState({ entrada: '0', salida: '0' });
   const segundos = (texto: string) => Math.min(FUNDIDO_MAXIMO, Math.max(0, Number(texto) || 0));
+  const [compasTramo, setCompasTramo] = useState<IdCompas>('2/4');
+  const general = proyecto.compas?.general ?? '4/4';
+  const cambiarTramo = (desde: number, hasta: number) => {
+    const cambios = { ...proyecto.compas?.cambios };
+    for (let i = desde - 1; i < hasta; i++) cambios[i] = compasTramo;
+    void cambiarCompas({ general, cambios });
+  };
   const llena = proyecto.pistas.length >= PISTAS_MAXIMAS;
 
   useEffect(() => {
@@ -109,6 +121,34 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
             onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
           />
         </label>
+        <label class="flex items-center gap-1 text-sm font-bold" title={proyecto.bpm ? undefined : 'Pon el BPM para elegir compás'}>
+          Compás
+          <select class={SELECTOR_COMPAS} disabled={!proyecto.bpm} value={general} onChange={e => {
+            const elegido = e.currentTarget.value as IdCompas;
+            // Si se cancela, el selector no debe quedar mostrando lo que no se aplicó.
+            e.currentTarget.value = general;
+            void cambiarCompas({ general: elegido, cambios: proyecto.compas?.cambios });
+          }}>
+            {OPCIONES_COMPAS}
+          </select>
+        </label>
+        <VentanaTramo
+          nombre="Cambiar compases"
+          titulo="Otro compás en un tramo"
+          Icono={Ruler}
+          compases={COMPASES_MAXIMOS}
+          propuesto={1}
+          disabled={!proyecto.bpm}
+          aviso={(desde, hasta) => `${desde === hasta ? `El compás ${desde} quedará` : `Del compás ${desde} al ${hasta} quedarán`} en ${compasTramo}.`}
+          alAceptar={cambiarTramo}
+        >
+          <label class="flex items-center justify-between gap-2">
+            Compás
+            <select class={SELECTOR_COMPAS} value={compasTramo} onChange={e => setCompasTramo(e.currentTarget.value as IdCompas)}>
+              {OPCIONES_COMPAS}
+            </select>
+          </label>
+        </VentanaTramo>
         <label class="flex items-center gap-1 text-sm font-bold" title="Atrasa los contratiempos de las pistas escritas">
           Swing
           <select class="min-h-10 cursor-pointer rounded-md border border-black bg-turquesa px-2 font-bold text-fondo" value={proyecto.swing ?? 0} onChange={e => cambiarSwing(Number(e.currentTarget.value))}>
@@ -139,7 +179,7 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
           cabeza={cabeza}
           alAbrir={(pista, segundo) => {
             detener();
-            setEditando({ pista, nueva: false, marcaInicial: marcaDeEditor(segundo - pista.desfase / 1000, proyecto.bpm ?? 120, pista.secuencia!.compases) });
+            setEditando({ pista, nueva: false, marcaInicial: marcaDeEditor(segundo - pista.desfase / 1000, proyecto.bpm ?? 120, pista.secuencia ?? reacomodar(secuenciaVacia(), proyecto.compas).secuencia) });
           }}
         />
       ) : (

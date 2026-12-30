@@ -1,10 +1,16 @@
 import { expect, test } from 'bun:test';
-import { inicioDeUnidad, marcaDeEditor, tira, unidadDe } from './cancion';
+import { clicsDe, clicsEnBucle, marcaDeEditor, tira, unidades } from './cancion';
 
-test('la unidad es un compás, o un segundo sin BPM', () => {
-  expect([unidadDe(120), unidadDe(null)]).toEqual([2, 1]);
-  expect(inicioDeUnidad(5.9, 120)).toBe(4);
-  expect(inicioDeUnidad(5.9, null)).toBe(5);
+test('la canción se mide en compases de su largo, o en segundos sin BPM', () => {
+  expect(unidades({ general: '3/4' }, 120, 3).map(u => [u.inicio, u.fin])).toEqual([[0, 1.5], [1.5, 3]]);
+  expect(unidades(undefined, 120, 4.5).map(u => u.inicio)).toEqual([0, 2, 4]);
+  expect(unidades(undefined, null, 1.5)).toHaveLength(2);
+});
+
+test('el metrónomo da un clic por tiempo y sigue en la vuelta siguiente', () => {
+  const clics = clicsDe({ compases: 1, casillas: [], partes: 12, compas: { general: '7/8' } }, 120);
+  expect(clics).toEqual([{ en: 0, acento: true }, { en: 0.5, acento: false }, { en: 1, acento: false }]);
+  expect(clicsEnBucle(clics, 1.75, 1, 2.25).map(c => c.en)).toEqual([1, 1.75, 2.25]);
 });
 
 test('la tira se corre según la entrada de la pista', () => {
@@ -14,7 +20,9 @@ test('la tira se corre según la entrada de la pista', () => {
   expect(tira(canal, 4, 0, 0.5, 4)).toEqual([1, 1, 0, 0]);
 });
 
-test('el editor abre en el punto de la canción, sin pasar de su última casilla', () => {
-  expect(marcaDeEditor(4, 120, 4)).toBe(0.5);
-  expect(marcaDeEditor(100, 120, 1)).toBe(15 / 16);
+test('el editor abre en la casilla de ese momento, sin pasar de la última', () => {
+  const s = { compases: 4, casillas: [], partes: 12 as const };
+  expect(marcaDeEditor(4, 120, s)).toBe(0.5);
+  expect(marcaDeEditor(100, 120, { ...s, compases: 1 })).toBe(15 / 16);
+  expect(marcaDeEditor(1, 120, { ...s, compases: 2, compas: { general: '2/4' } })).toBe(0.5);
 });

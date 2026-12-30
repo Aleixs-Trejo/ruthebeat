@@ -1,9 +1,10 @@
 // El archivo .ruthebeat: firma, largo de la cabecera, cabecera JSON y los audios seguidos.
 import { KITS, PIEZAS } from './bateria';
+import { barrasDe, COMPASES, type Mapa } from './compas';
 import { EFECTOS, leerEfectos } from './efectos';
 import { INSTRUMENTOS } from './instrumentos';
 import { PISTAS_MAXIMAS, type Pista, type Proyecto } from './proyecto';
-import { COMPASES_MAXIMOS, CASILLAS_POR_COMPAS } from './secuencia';
+import { actualizar, COMPASES_MAXIMOS, type Secuencia } from './secuencia';
 
 export interface AudioGuardado {
   // La pista a la que pertenece.
@@ -14,7 +15,8 @@ export interface AudioGuardado {
 }
 
 const FIRMA = [82, 84, 72, 66]; // "RTHB"
-const VERSION = 1;
+// La 1 medía las pistas escritas en semicorcheas; la 2 no tenía compases.
+const VERSION = 3;
 const NOTAS_MAXIMAS = 100_000;
 
 export const empaquetar = (proyecto: Proyecto, audios: AudioGuardado[]) => {
@@ -78,11 +80,38 @@ const leerNota = (n: any) =>
     fuerza: siHay(n.fuerza, v => numero(v, 0, 2)),
   });
 
-const leerSecuencia = (s: any) => {
+const idsDeCompas = COMPASES.map(c => c.id);
+
+const leerMapa = (v: any): Mapa =>
+  limpio({
+    general: uno(v?.general, idsDeCompas),
+    cambios: siHay(v.cambios, cambios => {
+      exigir(cambios && typeof cambios === 'object');
+      return Object.fromEntries(Object.entries(cambios).map(([i, c]) => [entero(Number(i), 0, COMPASES_MAXIMOS - 1), uno(c, idsDeCompas)]));
+    }),
+  });
+
+const leerDivisiones = (v: any, tiempos: number) => {
+  exigir(v && typeof v === 'object');
+  for (const [tiempo, division] of Object.entries(v)) {
+    entero(Number(tiempo), 0, tiempos - 1);
+    uno(division, [3, 6]);
+  }
+  return { ...v } as Secuencia['divisiones'];
+};
+
+const leerSecuencia = (s: any): Secuencia => {
   const compases = entero(s?.compases, 1, COMPASES_MAXIMOS);
-  const ultima = compases * CASILLAS_POR_COMPAS;
-  return {
+  const partes = siHay(s.partes, v => uno(v, [12] as const));
+  const compas = siHay(s.compas, leerMapa);
+  const barras = barrasDe(compas, compases);
+  const fin = barras.at(-1)!;
+  const ultima = partes ? fin.inicio + fin.largo : compases * 16;
+  return actualizar(limpio({
+    partes,
     compases,
+    compas,
+    divisiones: siHay(s.divisiones, v => leerDivisiones(v, barras.flatMap(b => b.tiempos).length)),
     casillas: lista(s.casillas, NOTAS_MAXIMAS).map(c =>
       limpio({
         paso: entero(c?.paso, 0, ultima - 1),
@@ -92,7 +121,7 @@ const leerSecuencia = (s: any) => {
         fuerza: siHay(c.fuerza, v => numero(v, 0, 2)),
       }),
     ),
-  };
+  }) as Secuencia);
 };
 
 const leerPista = (p: any): Pista =>
@@ -120,6 +149,7 @@ const leerProyecto = (p: any): Proyecto => {
     nombre: texto(p.nombre),
     bpm: p.bpm === null ? null : numero(p.bpm, 40, 240),
     modificado: numero(p.modificado, 0, Number.MAX_SAFE_INTEGER),
+    compas: siHay(p.compas, leerMapa),
     swing: siHay(p.swing, v => numero(v, 0, 100)),
     volumen: siHay(p.volumen, v => numero(v, 0, 100)),
     pistas: lista(p.pistas, PISTAS_MAXIMAS).map(leerPista),
@@ -135,7 +165,7 @@ export const desempaquetar = (archivo: Uint8Array) => {
   const largo = new DataView(archivo.buffer, archivo.byteOffset).getUint32(4);
   exigir(8 + largo <= archivo.length);
   const cabecera = JSON.parse(new TextDecoder().decode(archivo.subarray(8, 8 + largo)));
-  exigir(cabecera?.version === VERSION);
+  exigir([1, 2, VERSION].includes(cabecera?.version));
   const proyecto = leerProyecto(cabecera.proyecto);
   let en = 8 + largo;
   const audios = lista(cabecera.audios, PISTAS_MAXIMAS).map((a): AudioGuardado => {

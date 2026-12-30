@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
-import { alargar, alternar, casillasFuera, compasesEscritos, conSwing, copiarCompases, duracionDe, fijarCompases, limpiarCompases, notasDe, secuenciaVacia } from './secuencia';
+import { alargar, alternar, casillasFuera, compasesEscritos, conSwing, copiarCompases, duracionDe, fijarCompases, limpiarCompases, notasDe, actualizar, celdasDe, dividir, secuenciaVacia } from './secuencia';
 
 const vacia = secuenciaVacia();
-const una = alternar(vacia, { paso: 4, pieza: 'caja' });
+const una = alternar(vacia, { paso: 12, pieza: 'caja' });
 
 test('una casilla se pone y se quita', () => {
-  expect(una.casillas).toEqual([{ paso: 4, largo: 1, pieza: 'caja' }]);
-  expect(alternar(una, { paso: 4, pieza: 'caja' }).casillas).toEqual([]);
-  expect(alternar(vacia, { paso: 16, pieza: 'caja' })).toBe(vacia);
+  expect(una.casillas).toEqual([{ paso: 12, largo: 3, pieza: 'caja' }]);
+  expect(alternar(una, { paso: 12, pieza: 'caja' }).casillas).toEqual([]);
+  expect(alternar(vacia, { paso: 48, pieza: 'caja' })).toBe(vacia);
 });
 
 test('las casillas se convierten en notas con el BPM', () => {
@@ -16,35 +16,35 @@ test('las casillas se convierten en notas con el BPM', () => {
 });
 
 test('una nota larga no invade la siguiente ni pasa del final', () => {
-  const t = alternar(alternar(vacia, { paso: 0, midi: 60 }), { paso: 4, midi: 60 });
-  expect(alargar(t, { paso: 0, midi: 60 }, 9).casillas[0]!.largo).toBe(4);
-  expect(alargar(t, { paso: 4, midi: 60 }, 99).casillas[1]!.largo).toBe(12);
-  expect(alternar(alargar(t, { paso: 0, midi: 60 }, 3), { paso: 2, midi: 60 }).casillas).toHaveLength(1);
+  const t = alternar(alternar(vacia, { paso: 0, midi: 60 }), { paso: 12, midi: 60 });
+  expect(alargar(t, { paso: 0, midi: 60 }, 27).casillas[0]!.largo).toBe(12);
+  expect(alargar(t, { paso: 12, midi: 60 }, 99).casillas[1]!.largo).toBe(36);
+  expect(alternar(alargar(t, { paso: 0, midi: 60 }, 9), { paso: 6, midi: 60 }).casillas).toHaveLength(1);
   expect(notasDe(t, 'teclado', 90)[0]!.duracion).toBeCloseTo(60 / 90 / 4);
 });
 
 test('los compases van de 1 a 64 y acortar descarta lo que queda fuera', () => {
-  const t = alargar(alternar(alternar(fijarCompases(vacia, 2), { paso: 14, midi: 60 }), { paso: 20, midi: 62 }), { paso: 14, midi: 60 }, 18);
+  const t = alargar(alternar(alternar(fijarCompases(vacia, 2), { paso: 42, midi: 60 }), { paso: 60, midi: 62 }), { paso: 42, midi: 60 }, 54);
   expect(casillasFuera(t, 1)).toBe(true);
   expect(casillasFuera(t, 2)).toBe(false);
-  expect(fijarCompases(t, 1).casillas).toEqual([{ paso: 14, largo: 2, midi: 60 }]);
+  expect(fijarCompases(t, 1).casillas).toEqual([{ paso: 42, largo: 6, midi: 60 }]);
   expect([0, 999, 2.7, NaN].map(n => fijarCompases(vacia, n).compases)).toEqual([1, 64, 2, 1]);
 });
 
 test('los datos dañados se ignoran', () => {
-  const rota = { compases: 1, casillas: [{ paso: 99, largo: 1, pieza: 'caja' }, { paso: 0, largo: 1, pieza: 'gong' }, null] } as never;
+  const rota = { ...vacia, casillas: [{ paso: 297, largo: 3, pieza: 'caja' }, { paso: 0, largo: 3, pieza: 'gong' }, null] } as never;
   expect(notasDe(rota, 'bateria', 120)).toEqual([]);
 });
 
 test('un tramo se copia a continuación, reemplazando lo que había', () => {
-  const base = alargar(alternar(alternar(fijarCompases(vacia, 2), { paso: 14, midi: 60 }), { paso: 17, midi: 62 }), { paso: 14, midi: 60 }, 20);
+  const base = alargar(alternar(alternar(fijarCompases(vacia, 2), { paso: 42, midi: 60 }), { paso: 51, midi: 62 }), { paso: 42, midi: 60 }, 60);
   const { secuencia, pisa } = copiarCompases(base, 1, 1, 2);
   expect(pisa).toBe(true);
   expect(secuencia.compases).toBe(3);
   expect(secuencia.casillas).toEqual([
-    { paso: 14, largo: 2, midi: 60 },
-    { paso: 30, largo: 2, midi: 60 },
-    { paso: 46, largo: 2, midi: 60 },
+    { paso: 42, largo: 6, midi: 60 },
+    { paso: 90, largo: 6, midi: 60 },
+    { paso: 138, largo: 6, midi: 60 },
   ]);
   expect(copiarCompases(una, 1, 1, 1).pisa).toBe(false);
 });
@@ -57,14 +57,14 @@ test('las copias no pasan de 64 compases', () => {
 
 test('el último compás escrito ignora los vacíos del final', () => {
   expect(compasesEscritos(fijarCompases(vacia, 16))).toBe(1);
-  expect(compasesEscritos(alternar(fijarCompases(vacia, 16), { paso: 31, pieza: 'caja' }))).toBe(2);
-  expect(compasesEscritos(alargar(alternar(fijarCompases(vacia, 4), { paso: 15, midi: 60 }), { paso: 15, midi: 60 }, 16))).toBe(2);
+  expect(compasesEscritos(alternar(fijarCompases(vacia, 16), { paso: 93, pieza: 'caja' }))).toBe(2);
+  expect(compasesEscritos(alargar(alternar(fijarCompases(vacia, 4), { paso: 45, midi: 60 }), { paso: 45, midi: 60 }, 48))).toBe(2);
 });
 
 test('limpiar un tramo borra sus notas y recorta la que entraba en él', () => {
-  const base = [12, 20, 40].reduce((s, paso) => alternar(s, { paso, midi: 60 }), fijarCompases(vacia, 3));
-  const larga = alargar(base, { paso: 12, midi: 60 }, 17);
-  expect(limpiarCompases(larga, 2, 2)).toEqual({ compases: 3, casillas: [{ paso: 12, largo: 4, midi: 60 }, { paso: 40, largo: 1, midi: 60 }] });
+  const base = [36, 60, 120].reduce((s, paso) => alternar(s, { paso, midi: 60 }), fijarCompases(vacia, 3));
+  const larga = alargar(base, { paso: 36, midi: 60 }, 51);
+  expect(limpiarCompases(larga, 2, 2)).toEqual({ compases: 3, partes: 12, casillas: [{ paso: 36, largo: 12, midi: 60 }, { paso: 120, largo: 3, midi: 60 }] });
   expect(limpiarCompases(larga, 2, 99).casillas).toHaveLength(1);
   expect(limpiarCompases(una, 1, 1).casillas).toEqual([]);
 });
@@ -77,6 +77,42 @@ test('el swing atrasa los contratiempos sin mover los tiempos', () => {
 });
 
 test('la fuerza de cada golpe pasa a las notas; lo inválido suena normal', () => {
-  const s = { compases: 1, casillas: [0.5, 1.4, 99].map((fuerza, paso) => ({ paso, largo: 1, pieza: 'caja' as const, fuerza })) };
+  const s = { ...vacia, casillas: [0.5, 1.4, 99].map((fuerza, i) => ({ paso: i * 3, largo: 3, pieza: 'caja' as const, fuerza })) };
   expect(notasDe(s, 'bateria', 120).map(n => n.fuerza)).toEqual([0.5, 1.4, 1]);
+});
+
+const tresillo = dividir(vacia, 0, 0, 3).secuencia;
+
+test('lo guardado en semicorcheas se convierte una sola vez', () => {
+  const vieja = { compases: 1, casillas: [{ paso: 4, largo: 1, pieza: 'caja' }] } as never;
+  const nueva = actualizar(vieja);
+  expect(nueva).toEqual({ compases: 1, partes: 12, casillas: [{ paso: 12, largo: 3, pieza: 'caja' }] });
+  expect(actualizar(nueva)).toBe(nueva);
+});
+
+test('un tiempo en tresillo tiene tres casillas y suena en tercios', () => {
+  expect(celdasDe(tresillo).map(c => c.largo)).toEqual([4, 4, 4, ...Array(12).fill(3)]);
+  const tres = [0, 4, 8].reduce((s, paso) => alternar(s, { paso, pieza: 'caja' }), tresillo);
+  expect(tres.casillas.map(c => c.largo)).toEqual([4, 4, 4]);
+  expect(notasDe(tres, 'bateria', 120, 100).map(n => n.inicio)).toEqual([0, expect.closeTo(1 / 6), expect.closeTo(1 / 3)]);
+  expect(dividir(tresillo, 0, 0, 4).secuencia.divisiones).toBeUndefined();
+});
+
+test('al dividir, las notas van a la casilla más cercana y avisa si alguna se pierde', () => {
+  const s = [3, 6].reduce((x, paso) => alternar(x, { paso, pieza: 'caja' }), vacia);
+  const r = dividir(s, 0, 0, 3);
+  expect(r.secuencia.casillas.map(c => [c.paso, c.largo])).toEqual([[4, 4], [8, 4]]);
+  expect(r.pierde).toBe(false);
+  expect(dividir(alternar(s, { paso: 9, pieza: 'caja' }), 0, 0, 3).pierde).toBe(true);
+});
+
+test('una nota larga que cambia de división no se solapa ni queda vacía', () => {
+  const larga = alargar(alternar(alternar(vacia, { paso: 9, midi: 60 }), { paso: 15, midi: 60 }), { paso: 9, midi: 60 }, 12);
+  expect(dividir(larga, 1, 1, 3).secuencia.casillas.map(c => [c.paso, c.largo])).toEqual([[9, 7], [16, 4]]);
+});
+
+test('copiar lleva las divisiones y acortar quita las que sobran', () => {
+  const copia = copiarCompases(dividir(vacia, 1, 1, 6).secuencia, 1, 1, 1).secuencia;
+  expect(copia.divisiones).toEqual({ 1: 6, 5: 6 });
+  expect(fijarCompases(copia, 1).divisiones).toEqual({ 1: 6 });
 });

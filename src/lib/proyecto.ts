@@ -1,4 +1,5 @@
 import type { Kit } from './bateria';
+import type { Mapa } from './compas';
 import type { EstadoEfectos } from './efectos';
 import type { IdInstrumento } from './instrumentos';
 import type { Nota } from './notas';
@@ -37,6 +38,8 @@ export interface Proyecto {
   // 0 a 100; sin valor, sin swing y a volumen completo.
   swing?: number;
   volumen?: number;
+  // Sin él, todo en 4/4.
+  compas?: Mapa;
   pistas: Pista[];
 }
 

@@ -55,14 +55,17 @@ export const clic = (cuando: number, acento: boolean) => {
   return () => volumen.disconnect();
 };
 
-export const iniciarMetronomo = (rejilla: Rejilla, ancla: number) => {
+export const iniciarMetronomo = (rejilla: Rejilla, ancla: number) => iniciarClics((desde, hasta) => clicsEntre(desde, hasta, rejilla), ancla);
+
+// entre: los clics de un tramo, en segundos desde el ancla.
+export const iniciarClics = (entre: (desde: number, hasta: number) => { en: number; acento: boolean }[], ancla: number) => {
   const programados: (() => void)[] = [];
   let hecho = Math.max(0, ahora() - ancla);
   // Se programa con poca anticipación para poder detenerlo al instante.
   const programar = () => {
     const hasta = ahora() + 0.2 - ancla;
     if (hasta < hecho) return;
-    for (const { en, acento } of clicsEntre(hecho, hasta, rejilla)) programados.push(clic(ancla + en, acento));
+    for (const { en, acento } of entre(hecho, hasta)) programados.push(clic(ancla + en, acento));
     programados.splice(0, programados.length - 8);
     hecho = hasta + 0.0001;
   };

@@ -1,4 +1,8 @@
+import { actualizar } from '../lib/secuencia';
 import { PISTAS_MAXIMAS, unirGeneradas, type Pista, type Proyecto } from '../lib/proyecto';
+
+// Convierte lo guardado por versiones anteriores.
+const alDia = (p: Proyecto): Proyecto => ({ ...p, pistas: p.pistas.map(x => (x.secuencia ? { ...x, secuencia: actualizar(x.secuencia) } : x)) });
 
 const PROYECTOS = 'proyectos';
 const AUDIOS = 'audios';
@@ -7,12 +11,24 @@ let conexion: Promise<IDBDatabase> | undefined;
 
 const abrir = () =>
   (conexion ??= new Promise<IDBDatabase>((listo, fallo) => {
-    const pedido = indexedDB.open('ruthebeat', 1);
+    // Subir la versión no cambia los almacenes: impide que una versión anterior de la app pise lo nuevo.
+    const pedido = indexedDB.open('ruthebeat', 3);
     pedido.onupgradeneeded = () => {
-      pedido.result.createObjectStore(PROYECTOS, { keyPath: 'id' });
-      pedido.result.createObjectStore(AUDIOS);
+      const base = pedido.result;
+      if (base.objectStoreNames.contains(PROYECTOS)) return;
+      base.createObjectStore(PROYECTOS, { keyPath: 'id' });
+      base.createObjectStore(AUDIOS);
     };
-    pedido.onsuccess = () => listo(pedido.result);
+    pedido.onsuccess = () => {
+      // Otra pestaña con una versión más nueva: esta deja de escribir.
+      pedido.result.onversionchange = () => pedido.result.close();
+      listo(pedido.result);
+    };
+    // Una pestaña anterior sigue abierta.
+    pedido.onblocked = () => {
+      conexion = undefined;
+      fallo(new Error('Hay otra pestaña abierta.'));
+    };
     pedido.onerror = () => {
       conexion = undefined;
       fallo(pedido.error);
@@ -33,13 +49,13 @@ const transaccion = async <T>(modo: IDBTransactionMode, hacer: (proyectos: IDBOb
 export const listar = () =>
   transaccion('readonly', proyectos => {
     const pedido = proyectos.getAll();
-    return () => (pedido.result as Proyecto[]).sort((a, b) => b.modificado - a.modificado);
+    return () => (pedido.result as Proyecto[]).map(alDia).sort((a, b) => b.modificado - a.modificado);
   });
 
 export const obtener = (id: string) =>
   transaccion('readonly', proyectos => {
     const pedido = proyectos.get(id);
-    return () => pedido.result as Proyecto | undefined;
+    return () => (pedido.result ? alDia(pedido.result as Proyecto) : undefined);
   });
 
 export const guardar = (proyecto: Proyecto) =>
@@ -54,7 +70,7 @@ const cambiar = (id: string, hacer: (proyecto: Proyecto, audios: IDBObjectStore)
     let guardado = false;
     const pedido = proyectos.get(id);
     pedido.onsuccess = () => {
-      const nuevo = pedido.result && hacer(pedido.result as Proyecto, audios);
+      const nuevo = pedido.result && hacer(alDia(pedido.result as Proyecto), audios);
       if (!nuevo) return;
       proyectos.put({ ...nuevo, modificado: Date.now() });
       guardado = true;
@@ -112,7 +128,7 @@ export const importar = (proyecto: Proyecto, generadas: { id: string; audio: Blo
   });
 
 // Solo escribe lo que cambió: el resto pudo modificarse en otra pestaña. false: el proyecto ya no existe.
-export const cambiarDatos = (id: string, cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' | 'swing' | 'volumen'>>) =>
+export const cambiarDatos = (id: string, cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' | 'swing' | 'volumen' | 'compas'>>) =>
   cambiar(id, proyecto => ({ ...proyecto, ...cambio }));
 
 export const cambiarDatosDePista = (id: string, idPista: string, cambio: Partial<Pista>) =>
@@ -121,7 +137,7 @@ export const cambiarDatosDePista = (id: string, idPista: string, cambio: Partial
   );
 
 // BPM, pistas y sus audios: se guarda todo o nada.
-export const guardarConAudio = (idProyecto: string, cambio: Partial<Pick<Proyecto, 'bpm' | 'swing'>>, generadas: { pista: Pista; audio: Blob; nueva?: boolean }[]) =>
+export const guardarConAudio = (idProyecto: string, cambio: Partial<Pick<Proyecto, 'bpm' | 'swing' | 'compas'>>, generadas: { pista: Pista; audio: Blob; nueva?: boolean }[]) =>
   cambiar(idProyecto, (proyecto, audios) => {
     const { lista, escritas } = unirGeneradas(proyecto.pistas, generadas);
     if (lista.length > PISTAS_MAXIMAS) return null;

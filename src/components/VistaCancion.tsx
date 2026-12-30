@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef } from 'preact/hooks';
-import { tira, unidadDe, inicioDeUnidad } from '../lib/cancion';
+import { tira, unidades } from '../lib/cancion';
 import { audibles, type Pista, type Proyecto } from '../lib/proyecto';
 import { buscar, canalesDePista } from '../stores/estudio';
 
-// En píxeles: cada compás (o segundo) y la columna fija de nombres.
+// En píxeles: un compás de 4/4 (o un segundo), cada pico y la columna fija de nombres.
 const ANCHO = 32;
 const NOMBRES = 80;
-const PICOS = 8;
+const PICO = 4;
 
 interface Props {
   proyecto: Proyecto;
@@ -17,14 +17,18 @@ interface Props {
 }
 
 export const VistaCancion = ({ proyecto, cabeza, alAbrir }: Props) => {
-  const unidad = unidadDe(proyecto.bpm);
   const pistas = proyecto.pistas.map(pista => ({ pista, audio: canalesDePista(pista.id) }));
   const fin = Math.max(0, ...pistas.map(({ pista, audio }) => (audio ? audio.canales[0]!.length / audio.frecuencia + pista.desfase / 1000 : 0)));
-  const total = Math.max(1, Math.ceil(fin / unidad - 1e-6));
+  const barras = unidades(proyecto.compas, proyecto.bpm, fin);
+  const total = barras.length;
+  // El ancho es proporcional al tiempo: un compás corto ocupa menos.
+  const porSegundo = proyecto.bpm ? (ANCHO * proyecto.bpm) / 240 : ANCHO;
+  const largo = barras.at(-1)!.fin * porSegundo;
+  const barraEn = (segundo: number) => Math.max(0, barras.findLastIndex(b => b.inicio <= segundo + 1e-6));
   const suenan = new Set(audibles(proyecto.pistas).map(p => p.id));
   const marco = useRef<HTMLDivElement>(null);
   const ultimo = useRef(-1);
-  const x = (cabeza / unidad) * ANCHO;
+  const x = cabeza * porSegundo;
   // Con el dedo en la regla, mover la tira cambiaría el compás bajo él.
   const arrastrando = useRef(false);
 
@@ -40,10 +44,10 @@ export const VistaCancion = ({ proyecto, cabeza, alAbrir }: Props) => {
     // Al arrastrar, solo cuando cambia: cada salto reinicia el sonido.
     if (destino === ultimo.current) return;
     ultimo.current = destino;
-    buscar(destino * unidad);
+    buscar(barras[destino]!.inicio);
   };
-  const apuntar = (e: PointerEvent) => saltar(Math.floor((e.clientX - (e.currentTarget as Element).getBoundingClientRect().left) / ANCHO));
-  const actual = Math.round(inicioDeUnidad(cabeza, proyecto.bpm) / unidad);
+  const apuntar = (e: PointerEvent) => saltar(barraEn((e.clientX - (e.currentTarget as Element).getBoundingClientRect().left) / porSegundo));
+  const actual = barraEn(cabeza);
 
   if (!pistas.length) return <p class="text-center text-sm text-white/70">Agrega la primera pista en Mezcla.</p>;
 
@@ -76,9 +80,11 @@ export const VistaCancion = ({ proyecto, cabeza, alAbrir }: Props) => {
               saltar(destino);
             }}
           >
-            {Array.from({ length: total }, (_, i) => (
-              <span key={i} class="w-8 shrink-0 truncate border-l border-white/20 pl-0.5 tabular-nums">
+            {barras.map((b, i) => (
+              <span key={i} class="flex h-full shrink-0 flex-col justify-center border-l border-white/20 pl-0.5 leading-tight whitespace-nowrap tabular-nums" style={{ width: `${(b.fin - b.inicio) * porSegundo}px` }}>
                 {proyecto.bpm ? i + 1 : i % 5 === 0 ? i : ''}
+                {/* El compás se escribe donde cambia. */}
+                {b.compas && b.compas !== (barras[i - 1]?.compas ?? '4/4') && <span class="text-[0.6rem] text-turquesa">{b.compas}</span>}
               </span>
             ))}
           </div>
@@ -91,10 +97,10 @@ export const VistaCancion = ({ proyecto, cabeza, alAbrir }: Props) => {
             <Tira
               audio={audio}
               pista={pista}
-              paso={unidad / PICOS}
-              total={total * PICOS}
+              paso={PICO / porSegundo}
+              total={Math.round(largo / PICO)}
               apagada={!suenan.has(pista.id)}
-              alAbrir={pista.secuencia ? x => alAbrir(pista, x === null ? cabeza : inicioDeUnidad((x / ANCHO) * unidad, proyecto.bpm)) : undefined}
+              alAbrir={pista.secuencia ? x => alAbrir(pista, x === null ? cabeza : barras[barraEn(x / porSegundo)]!.inicio) : undefined}
             />
           </div>
         ))}
@@ -126,7 +132,7 @@ const Tira = ({ audio, pista, paso, total, apagada, alAbrir }: PropsTira) => {
     </svg>
   );
   const clase = `h-10 shrink-0 overflow-hidden rounded-md border border-black bg-panel ${apagada ? 'opacity-40' : ''}`;
-  const ancho = { width: `${(total / PICOS) * ANCHO}px` };
+  const ancho = { width: `${total * PICO}px` };
 
   return alAbrir ? (
     <button type="button" class={`${clase} cursor-pointer`} style={ancho} aria-label={`Abrir ${pista.nombre}`} title="Abrir" onClick={e => alAbrir(e.detail ? e.clientX - e.currentTarget.getBoundingClientRect().left : null)}>

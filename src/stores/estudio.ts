@@ -8,10 +8,12 @@ import { codificarMp3 } from '../lib/mp3';
 import { PISTA_MAXIMA } from '../lib/pista';
 import { KITS } from '../lib/bateria';
 import { INSTRUMENTO_INICIAL } from '../lib/instrumentos';
-import { duracionDe, notasDe, secuenciaVacia } from '../lib/secuencia';
+import { limpiarMapa, type Mapa } from '../lib/compas';
+import { duracionDe, notasDe, reacomodar, secuenciaVacia } from '../lib/secuencia';
 import { fundir, nuevoProyecto, PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
 import { borrar, cambiarDatos, cambiarDatosDePista, guardar, guardarConAudio, guardarPista, listar, obtener, quitarPista, reemplazarPista } from '../repositories/proyectos';
 import { generar } from '../audio/render';
+import { confirmar } from './confirmacion';
 import { avisar } from './toast';
 
 const TAMANO_MAXIMO = 200 * 1024 * 1024;
@@ -102,7 +104,7 @@ export const cargarEstudio = (id: string | null) =>
     const proyecto = await obtener(id);
     if (!proyecto) return location.replace(rutaEstudio());
     await refrescar(proyecto);
-  }, 'No se pudo abrir el Estudio en este navegador.');
+  }, 'No se pudo abrir el Estudio. Cierra las otras pestañas de la app y recarga.');
 
 export const crearProyecto = (nombre: string) =>
   intentar(async () => {
@@ -132,9 +134,9 @@ const guardarCambio = (nuevo: Proyecto, hacer: () => Promise<boolean>, remezclar
   });
 };
 
-export const cambiarProyecto = (cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' | 'swing' | 'volumen'>>) => {
+export const cambiarProyecto = (cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' | 'swing' | 'volumen' | 'compas'>>) => {
   const actual = $proyecto.get()!;
-  // El nombre, el BPM y el swing no cambian lo que ya está generado.
+  // El nombre, el BPM, el swing y el compás no cambian lo que ya está generado.
   return guardarCambio({ ...actual, ...cambio }, () => cambiarDatos(actual.id, cambio), cambio.volumen !== undefined);
 };
 
@@ -212,12 +214,16 @@ export const exportar = async (formato: 'mp3' | 'wav', entrada = 0, salida = 0) 
 };
 
 // Genera el audio de las pistas escritas en la cuadrícula y lo guarda junto con lo que cambió.
-const aplicar = async (cambio: Partial<Pick<Proyecto, 'bpm' | 'swing'>>, pistas: Pista[]) => {
+const aplicar = async (cambio: Partial<Pick<Proyecto, 'bpm' | 'swing' | 'compas'>>, pistas: Pista[]) => {
   if ($ocupado.get()) return false;
   const proyecto = $proyecto.get()!;
   const bpm = cambio.bpm ?? proyecto.bpm ?? 120;
   const swing = cambio.swing ?? proyecto.swing ?? 0;
   let hecho = false;
+  if (pistas.some(p => duracionDe(p.secuencia!, bpm) > PISTA_MAXIMA)) {
+    avisar('Así una pista pasaría de 8 minutos: sube el BPM o quita compases.');
+    return false;
+  }
   detener();
   $ocupado.set(true);
   await intentar(async () => {
@@ -260,23 +266,50 @@ export const borradorDePista = (origen: 'teclado' | 'bateria'): Pista | null => 
     silenciada: false,
     sola: false,
     desfase: 0,
-    secuencia: secuenciaVacia(),
+    secuencia: reacomodar(secuenciaVacia(), $proyecto.get()!.compas).secuencia,
     ...(origen === 'bateria' ? { kit: KITS[0]!.id } : { instrumento: INSTRUMENTO_INICIAL }),
   };
 };
 
-export const guardarSecuencia = (pista: Pista) => aplicar({ bpm: $proyecto.get()!.bpm ?? 120 }, [pista]);
+// Otra pestaña pudo escribir: lo que rehace audio parte de lo guardado.
+const releer = async () => {
+  await intentar(async () => {
+    const actual = await obtener($proyecto.get()!.id);
+    if (actual) $proyecto.set(actual);
+  });
+  return $proyecto.get()!;
+};
+
+export const guardarSecuencia = async (pista: Pista) => {
+  const { bpm, compas } = await releer();
+  const cambio = reacomodar(pista.secuencia!, compas);
+  // Solo difiere si el compás cambió en otra pestaña con el editor abierto.
+  const distinto = JSON.stringify(cambio.secuencia.compas) !== JSON.stringify(pista.secuencia!.compas);
+  if (distinto && cambio.pierde && !(await confirmar('El compás cambió en otra pestaña y algunas notas se perderán o se acortarán.', 'Guardar'))) return false;
+  return aplicar({ bpm: bpm ?? 120 }, [distinto ? { ...pista, secuencia: cambio.secuencia } : pista]);
+};
 
 export const cambiarSwing = async (swing: number) => {
-  const pistas = $proyecto.get()!.pistas.filter(p => p.secuencia);
+  const pistas = (await releer()).pistas.filter(p => p.secuencia);
   if (!pistas.length) return cambiarProyecto({ swing });
   await aplicar({ swing }, pistas);
 };
 
 export const cambiarBpm = async (bpm: number | null) => {
   if (bpm === $proyecto.get()!.bpm) return;
-  const pistas = $proyecto.get()!.pistas.filter(p => p.secuencia);
+  const pistas = (await releer()).pistas.filter(p => p.secuencia);
   if (!pistas.length) return cambiarProyecto({ bpm });
   // Las pistas de la cuadrícula no existen sin BPM: se conserva el anterior.
   if (bpm) await aplicar({ bpm }, pistas);
+};
+
+export const cambiarCompas = async (mapa: Mapa) => {
+  const proyecto = await releer();
+  const compas = limpiarMapa(mapa);
+  if ($ocupado.get() || JSON.stringify(compas) === JSON.stringify(proyecto.compas)) return;
+  const cambios = proyecto.pistas.filter(p => p.secuencia).map(p => ({ pista: p, ...reacomodar(p.secuencia!, compas) }));
+  if (!cambios.length) return cambiarProyecto({ compas });
+  const pierden = cambios.filter(c => c.pierde).length;
+  if (pierden && !(await confirmar(`Algunas notas se perderán, se acortarán o se moverán en ${pierden === 1 ? 'una pista' : `${pierden} pistas`}.`, 'Cambiar'))) return;
+  await aplicar({ compas }, cambios.map(c => ({ ...c.pista, secuencia: c.secuencia })));
 };

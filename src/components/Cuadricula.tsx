@@ -1,7 +1,7 @@
 import { Component } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { IdPieza } from '../lib/bateria';
-import { alargar, alternar, casillaEn, CASILLAS_POR_COMPAS, type Secuencia } from '../lib/secuencia';
+import { alargar, alternar, barras, casillaEn, celdasDe, divisionDe, partesDe, tiemposDe, type Division, type Secuencia } from '../lib/secuencia';
 
 export interface Fila {
   clave: string;
@@ -10,6 +10,9 @@ export interface Fila {
   midi?: number;
   oscura?: boolean;
 }
+
+// Cada tiempo, con sus 2 px de separación, ocupa en proporción a lo que dura.
+const baseDe = (ancho: number, largo: number) => `${largo / 12} 0 ${((ancho + 2) * largo) / 12 - 2}px`;
 
 interface Props {
   secuencia: Secuencia;
@@ -24,6 +27,9 @@ interface Props {
   posicion?: () => number;
   marca: number;
   alBuscar: (marca: number) => void;
+  // Con una división elegida, la regla cambia tiempos en vez de mover la línea.
+  modo: Division | null;
+  alDividir: (desde: number, hasta: number) => void;
 }
 
 interface Acciones {
@@ -39,7 +45,8 @@ interface PropsFila {
   fila: Fila;
   // Resume las casillas de la fila: si no cambia, no se vuelve a dibujar.
   firma: string;
-  columnas: number;
+  // Ancho mínimo de cada tiempo, en píxeles.
+  ancho: number;
   teclas: boolean;
   secuencia: Secuencia;
   acciones: { current: Acciones };
@@ -50,46 +57,69 @@ interface PropsFila {
 class FilaCasillas extends Component<PropsFila> {
   shouldComponentUpdate(ahora: PropsFila) {
     const antes = this.props;
-    return antes.firma !== ahora.firma || antes.columnas !== ahora.columnas || antes.fila.clave !== ahora.fila.clave;
+    return antes.firma !== ahora.firma || antes.ancho !== ahora.ancho || antes.fila.clave !== ahora.fila.clave;
   }
 
-  render({ fila, columnas, teclas, secuencia, acciones }: PropsFila) {
+  render({ fila, ancho, teclas, secuencia, acciones }: PropsFila) {
+    const celdas = celdasDe(secuencia);
+    // Cada tiempo con su compás y su lugar dentro de él.
+    const tiempos = barras(secuencia).flatMap((barra, compas) => barra.tiempos.map((t, k) => ({ ...t, compas, k, desde: barra.inicio })));
     return (
-    <div class="flex items-center gap-0.5">
-      <span class={`sticky left-0 z-20 flex h-8 w-20 shrink-0 items-center truncate bg-panel text-xs font-bold ${fila.oscura ? 'text-white/60' : ''}`} title={fila.nombre}>{fila.nombre}</span>
-      {Array.from({ length: columnas }, (_, paso) => {
-        const casilla = casillaEn(secuencia, { pieza: fila.pieza, midi: fila.midi, paso });
-        const sigue = !!casilla && casilla.paso < paso;
-        const golpe = casilla?.fuerza ?? 1;
-        // Suave se ve apagado; el acento lleva un borde interior.
-        const fondo = casilla ? (golpe < 1 ? 'bg-ambar/45' : golpe > 1 ? 'bg-ambar shadow-[inset_0_0_0_3px_white]' : 'bg-ambar') : Math.floor(paso / 4) % 2 ? 'bg-tecla-oscura' : 'bg-fondo';
-        return (
-          <button
-            key={paso}
-            type="button"
-            data-paso={paso}
-            aria-pressed={!!casilla}
-            aria-label={`${fila.nombre}, compás ${Math.floor(paso / 16) + 1}, casilla ${(paso % 16) + 1}${golpe < 1 ? ', suave' : golpe > 1 ? ', acento' : ''}`}
-            // Sobre una nota, arrastrar de lado la alarga; en el resto, desplaza la tira.
-            class={`h-8 w-8 flex-1 cursor-pointer rounded border border-black select-none ${fondo} ${sigue ? '-ml-0.5 rounded-l-none border-l-0' : ''} ${teclas && casilla ? 'touch-pan-y' : 'touch-manipulation'}`}
-            onPointerDown={e => acciones.current.abajo(e, fila, paso)}
-            onPointerMove={e => acciones.current.mover(e)}
-            onPointerUp={() => acciones.current.soltar()}
-            onPointerCancel={() => acciones.current.anular()}
-            onClick={e => acciones.current.clic(e, fila, paso)}
-            onKeyDown={e => acciones.current.tecla(e, fila, paso)}
-          />
-        );
-      })}
-    </div>
+      <div class="flex items-center gap-0.5">
+        <span class={`sticky left-0 z-20 flex h-8 w-20 shrink-0 items-center truncate bg-panel text-xs font-bold ${fila.oscura ? 'text-white/60' : ''}`} title={fila.nombre}>{fila.nombre}</span>
+        {tiempos.map((t, tiempo) => {
+          const division = divisionDe(secuencia, tiempo);
+          return (
+            // Cada tiempo mide según lo que dura: así la línea avanza pareja.
+            <div key={tiempo} class="flex gap-0.5" style={{ flex: baseDe(ancho, t.largo) }}>
+              {celdas
+                .filter(c => c.tiempo === tiempo)
+                .map(({ paso }, i) => {
+                  const casilla = casillaEn(secuencia, { pieza: fila.pieza, midi: fila.midi, paso });
+                  const sigue = !!casilla && casilla.paso < paso;
+                  const golpe = casilla?.fuerza ?? 1;
+                  // Suave se ve apagado; el acento lleva un borde interior.
+                  const fondo = casilla ? (golpe < 1 ? 'bg-ambar/45' : golpe > 1 ? 'bg-ambar shadow-[inset_0_0_0_3px_white]' : 'bg-ambar') : tiempo % 2 ? 'bg-tecla-oscura' : 'bg-fondo';
+                  const lugar = division === 4 || t.largo !== 12 ? `casilla ${(paso - t.desde) / 3 + 1}` : `tiempo ${t.k + 1}, ${division === 3 ? 'tresillo' : 'seisillo'} ${i + 1}`;
+                  return (
+                    <button
+                      key={paso}
+                      type="button"
+                      data-paso={paso}
+                      aria-pressed={!!casilla}
+                      aria-label={`${fila.nombre}, compás ${t.compas + 1}, ${lugar}${golpe < 1 ? ', suave' : golpe > 1 ? ', acento' : ''}`}
+                      // Sobre una nota, arrastrar de lado la alarga; en el resto, desplaza la tira.
+                      class={`h-8 min-w-0 flex-1 cursor-pointer rounded border border-black select-none ${fondo} ${sigue ? '-ml-0.5 rounded-l-none border-l-0' : ''} ${teclas && casilla ? 'touch-pan-y' : 'touch-manipulation'}`}
+                      onPointerDown={e => acciones.current.abajo(e, fila, paso)}
+                      onPointerMove={e => acciones.current.mover(e)}
+                      onPointerUp={() => acciones.current.soltar()}
+                      onPointerCancel={() => acciones.current.anular()}
+                      onClick={e => acciones.current.clic(e, fila, paso)}
+                      onKeyDown={e => acciones.current.tecla(e, fila, paso)}
+                    />
+                  );
+                })}
+            </div>
+          );
+        })}
+      </div>
     );
   }
 }
 
-export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, alPoner, posicion, marca, alBuscar }: Props) => {
+export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, alPoner, posicion, marca, alBuscar, modo, alDividir }: Props) => {
   // La nota que se está estirando, y cómo estaba todo antes de crearla.
   const arrastre = useRef<{ fila: Fila; paso: number; antes: Secuencia; actual: Secuencia; puesta: boolean; movido: boolean } | null>(null);
-  const columnas = secuencia.compases * CASILLAS_POR_COMPAS;
+  const tiempos = tiemposDe(secuencia);
+  const compases = barras(secuencia);
+  const partes = partesDe(secuencia);
+  const celdas = celdasDe(secuencia);
+  // La casilla donde está la línea.
+  const actual = Math.max(0, celdas.findLastIndex(c => c.paso <= marca * partes + 1e-6));
+  // Con seisillos todo se ensancha para que se puedan tocar.
+  const ancho = Object.values(secuencia.divisiones ?? {}).includes(6) ? 202 : 134;
+  // Tiempos que se están marcando en la regla.
+  const tramo = useRef<{ desde: number; hasta: number } | null>(null);
   // El puntero ya actuó sobre la casilla: su clic no debe repetirlo.
   const atendido = useRef(false);
   const marco = useRef<HTMLDivElement>(null);
@@ -110,10 +140,19 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
   }, []);
 
   // La línea empieza siempre al principio de una casilla.
-  const saltar = (casilla: number) => alBuscar(Math.min(columnas - 1, Math.max(0, casilla)) / columnas);
-  const buscar = (e: PointerEvent) => {
+  const saltar = (indice: number) => alBuscar(celdas[Math.min(celdas.length - 1, Math.max(0, indice))]!.paso / partes);
+  const tocarRegla = (e: PointerEvent, empieza: boolean) => {
     const { left, width } = area.current!.getBoundingClientRect();
-    saltar(Math.floor(((e.clientX - left) / width) * columnas));
+    const fraccion = Math.min(0.999999, Math.max(0, (e.clientX - left) / width));
+    if (modo === null) return saltar(celdas.findLastIndex(c => c.paso <= fraccion * partes));
+    const tiempo = tiempos.findLastIndex(t => t.inicio <= fraccion * partes);
+    tramo.current = { desde: empieza ? tiempo : (tramo.current?.desde ?? tiempo), hasta: tiempo };
+  };
+  const soltarRegla = () => {
+    enRegla.current = false;
+    const marcado = tramo.current;
+    tramo.current = null;
+    if (marcado) alDividir(Math.min(marcado.desde, marcado.hasta), Math.max(marcado.desde, marcado.hasta));
   };
 
   // Se mueve sin volver a dibujar la cuadrícula en cada cuadro.
@@ -136,7 +175,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
     };
     avanzar();
     return () => cancelAnimationFrame(cuadro);
-  }, [posicion, marca, columnas]);
+  }, [posicion, marca, partes]);
 
   const pulsar = (fila: Fila, paso: number) => {
     const lugar = { pieza: fila.pieza, midi: fila.midi, paso, ...(fila.pieza && fuerza !== 1 && { fuerza }) };
@@ -202,38 +241,59 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
           tabIndex={0}
           aria-label="Posición de reproducción"
           aria-valuemin={1}
-          aria-valuemax={columnas}
-          aria-valuenow={Math.floor(marca * columnas) + 1}
-          aria-valuetext={`Compás ${Math.floor((marca * columnas) / 16) + 1}, casilla ${(Math.floor(marca * columnas) % 16) + 1}`}
-          class="flex h-8 cursor-pointer touch-none items-center gap-0.5 text-xs text-white/70 select-none"
+          aria-valuemax={celdas.length}
+          aria-valuenow={actual + 1}
+          aria-valuetext={`Compás ${compases.findLastIndex(b => b.inicio <= celdas[actual]!.paso) + 1}, tiempo ${compases.findLast(b => b.inicio <= celdas[actual]!.paso)!.tiempos.findLastIndex(t => t.inicio <= celdas[actual]!.paso) + 1}${modo ? '. Enter cambia la división' : ''}`}
+          class={`flex h-8 cursor-pointer touch-none items-center gap-0.5 text-xs text-white/70 select-none ${modo ? 'bg-turquesa/15' : ''}`}
           onPointerDown={e => {
+            // Los primeros 80 px visibles son la columna fija: debajo hay tiempos que no se ven.
+            if (e.clientX < marco.current!.getBoundingClientRect().left + 80) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             enRegla.current = true;
-            buscar(e);
+            tocarRegla(e, true);
           }}
-          onLostPointerCapture={() => (enRegla.current = false)}
-          onPointerMove={e => e.currentTarget.hasPointerCapture(e.pointerId) && buscar(e)}
+          onPointerMove={e => e.currentTarget.hasPointerCapture(e.pointerId) && tocarRegla(e, false)}
+          onPointerUp={soltarRegla}
+          onLostPointerCapture={() => {
+            enRegla.current = false;
+            tramo.current = null;
+          }}
           onKeyDown={e => {
-            const actual = Math.round(marca * columnas);
-            const destino = { ArrowLeft: actual - 1, ArrowRight: actual + 1, Home: 0, End: columnas - 1 }[e.key];
+            if (modo && e.key === 'Enter') {
+              e.preventDefault();
+              return alDividir(celdas[actual]!.tiempo, celdas[actual]!.tiempo);
+            }
+            const destino = { ArrowLeft: actual - 1, ArrowRight: actual + 1, Home: 0, End: celdas.length - 1 }[e.key];
             if (destino === undefined) return;
             e.preventDefault();
             saltar(destino);
           }}
         >
           <span class="sticky left-0 z-20 h-full w-20 shrink-0 bg-panel" />
-          {Array.from({ length: columnas }, (_, paso) => (
-            <span key={paso} class={`w-8 flex-1 text-center ${paso % 16 === 0 ? 'font-bold text-ambar' : ''}`}>
-              {paso % 16 === 0 ? `C${paso / 16 + 1}` : paso % 4 === 0 ? (paso % 16) / 4 + 1 : ''}
-            </span>
-          ))}
+          {compases.flatMap((barra, compas) =>
+            barra.tiempos.map((t, k) => {
+              const tiempo = compases.slice(0, compas).reduce((n, b) => n + b.tiempos.length, 0) + k;
+              const division = t.largo === 12 ? divisionDe(secuencia, tiempo) : 4;
+              // El compás se escribe donde cambia.
+              const nuevo = k === 0 && barra.compas !== (compases[compas - 1]?.compas ?? '4/4');
+              return (
+                <span key={tiempo} class={`flex justify-between px-0.5 ${k === 0 ? 'font-bold text-ambar' : ''}`} style={{ flex: baseDe(ancho, t.largo) }}>
+                  <span>
+                    {k === 0 ? `C${compas + 1}` : k + 1}
+                    {nuevo && <span class="text-turquesa"> {barra.compas}</span>}
+                  </span>
+                  {division !== 4 && <span class="font-bold text-turquesa">{division}</span>}
+                </span>
+              );
+            }),
+          )}
         </div>
         {filas.map(fila => (
           <FilaCasillas
             key={fila.clave}
             fila={fila}
-            firma={secuencia.casillas.filter(c => c.pieza === fila.pieza && c.midi === fila.midi).map(c => `${c.paso}:${c.largo}:${c.fuerza}`).join()}
-            columnas={columnas}
+            firma={secuencia.casillas.filter(c => c.pieza === fila.pieza && c.midi === fila.midi).map(c => `${c.paso}:${c.largo}:${c.fuerza}`).join() + JSON.stringify([secuencia.compases, secuencia.divisiones, secuencia.compas])}
+            ancho={ancho}
             teclas={teclas}
             secuencia={secuencia}
             acciones={acciones}
