@@ -42,11 +42,11 @@ const marca = (x: number, y: number, tamano: number, color = '#2b2013') => (
 
 const platillo = (id: IdPieza, cx: number, cy: number, rx: number, ry: number) => (
   <>
-    <ellipse cx={cx} cy={cy + 1.1} rx={rx} ry={ry} fill="#5c4418" />
-    <ellipse data-pieza={id} cx={cx} cy={cy} rx={rx} ry={ry} fill="url(#laton)" stroke="#000" stroke-width="0.4" />
+    <ellipse cx={cx} cy={cy + 1.1} rx={rx} ry={ry} fill="#7a521a" />
+    <ellipse data-pieza={id} cx={cx} cy={cy} rx={rx} ry={ry} fill="url(#laton)" stroke="#ffe9a8" stroke-width="0.35" />
     <g class={sinToque}>
       {[[195, 235], [30, 65]].map(([a, b]) => (
-        <path key={a} d={sector(cx, cy, rx, ry, a!, b!)} fill="#fff" opacity="0.2" />
+        <path key={a} d={sector(cx, cy, rx, ry, a!, b!)} fill="#fff" opacity="0.32" />
       ))}
       {[210, 218, 44, 52].map(g => (
         <path key={g} d={sector(cx, cy, rx, ry, g, g + 3)} fill="#fff" opacity="0.3" />
@@ -64,6 +64,7 @@ const platillo = (id: IdPieza, cx: number, cy: number, rx: number, ry: number) =
           return <ellipse key={`${f}-${g}`} cx={x} cy={y} rx="0.55" ry="0.35" fill="#fff3c4" opacity="0.45" stroke="#8a6a28" stroke-width="0.1" />;
         }),
       )}
+      <ellipse cx={cx - rx * 0.38} cy={cy - ry * 0.42} rx={rx * 0.42} ry={ry * 0.3} fill="url(#destello)" />
       {marca(cx, cy - ry * 0.55, rx * 0.11)}
       <ellipse cx={cx} cy={cy} rx={rx * 0.24} ry={ry * 0.24} fill="url(#laton)" stroke="#7d5f27" stroke-width="0.3" />
       <ellipse cx={cx} cy={cy} rx="2.6" ry="1.6" fill="#1c1c20" />
@@ -157,19 +158,21 @@ export const DibujoBateria = ({ zona, teclas }: { zona: Zona; teclas: Teclas }) 
   };
 
   return (
-    <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid meet" class="size-full touch-none select-none">
+    <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid meet" class="size-full touch-none overflow-visible select-none">
       <defs>
-        <radialGradient id="laton">
-          <stop offset="0" stop-color="#f7e4ae" />
-          <stop offset="0.45" stop-color="#d9b566" />
-          <stop offset="0.8" stop-color="#c09a4b" />
-          <stop offset="1" stop-color="#8d6b2b" />
+        <radialGradient id="laton" cx="0.42" cy="0.38" r="0.7">
+          <stop offset="0" stop-color="#fff6cf" />
+          <stop offset="0.3" stop-color="#f0c65c" />
+          <stop offset="0.65" stop-color="#b9852a" />
+          <stop offset="0.85" stop-color="#e2b650" />
+          <stop offset="1" stop-color="#8a5f17" />
         </radialGradient>
         <linearGradient id="madera">
-          <stop offset="0" stop-color="#1d100a" />
-          <stop offset="0.35" stop-color="#7a4522" />
-          <stop offset="0.55" stop-color="#5a3018" />
-          <stop offset="1" stop-color="#1d100a" />
+          <stop offset="0" stop-color="#3b2438" />
+          <stop offset="0.28" stop-color="#e9dfe6" />
+          <stop offset="0.45" stop-color="#8a7686" />
+          <stop offset="0.75" stop-color="#c9a27c" />
+          <stop offset="1" stop-color="#4a2a30" />
         </linearGradient>
         <linearGradient id="cromo" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="#f4f6fa" />
@@ -177,42 +180,53 @@ export const DibujoBateria = ({ zona, teclas }: { zona: Zona; teclas: Teclas }) 
           <stop offset="0.65" stop-color="#e3e6ec" />
           <stop offset="1" stop-color="#666a73" />
         </linearGradient>
-        <radialGradient id="ambar">
-          <stop offset="0" stop-color="#8d7565" />
-          <stop offset="0.6" stop-color="#b99a80" />
-          <stop offset="1" stop-color="#d9bfa4" />
-        </radialGradient>
         <radialGradient id="humo">
-          <stop offset="0" stop-color="#17120f" />
-          <stop offset="1" stop-color="#57443a" />
+          <stop offset="0" stop-color="#ffd08a" />
+          <stop offset="0.55" stop-color="#b4641f" />
+          <stop offset="1" stop-color="#3a1a18" />
         </radialGradient>
-        <radialGradient id="blanco">
-          <stop offset="0.5" stop-color="#f6f6f2" />
-          <stop offset="1" stop-color="#cfcfc9" />
+        <radialGradient id="blanco" cx="0.45" cy="0.4" r="0.65">
+          <stop offset="0.3" stop-color="#fffdf8" />
+          <stop offset="0.8" stop-color="#d8d0d6" />
+          <stop offset="1" stop-color="#a8929f" />
         </radialGradient>
+        {[
+          ['destello', '#ffffff', 0.85],
+          ['sala', '#8a2f62', 0.9],
+          ['calido', '#ffab45', 0.75],
+          ['magenta', '#ff4f9a', 0.45],
+          ['frio', '#6fb6ff', 0.35],
+        ].map(([id, color, opacidad]) => (
+          <radialGradient key={id} id={id as string}>
+            <stop offset="0" stop-color={color as string} stop-opacity={opacidad} />
+            <stop offset="1" stop-color={color as string} stop-opacity="0" />
+          </radialGradient>
+        ))}
       </defs>
-      {/* Sala de ensayo: equipos al fondo, alfombra y banqueta. */}
+      {/* Escenario: se funde con el fondo de la página y refleja luz desde el piso. */}
       <g class={sinToque}>
-        {[[1, 2], [147, 1]].map(([x, y]) => (
-          <g key={x}>
-            <rect x={x} y={y} width="12" height="22" rx="1" fill="#141417" stroke="#000" stroke-width="0.4" />
-            <circle cx={x! + 6} cy={y! + 7} r="3.6" fill="#202026" stroke="#3a3a42" stroke-width="0.5" />
-            <circle cx={x! + 6} cy={y! + 16} r="4.6" fill="#202026" stroke="#3a3a42" stroke-width="0.5" />
-          </g>
+        <ellipse cx="80" cy="48" rx="95" ry="60" fill="url(#sala)" />
+        <ellipse cx="14" cy="70" rx="44" ry="30" fill="url(#magenta)" />
+        <ellipse cx="148" cy="68" rx="42" ry="30" fill="url(#frio)" />
+        <g data-luz opacity="0.55">
+          <ellipse cx="76" cy="72" rx="70" ry="27" fill="url(#calido)" />
+        </g>
+        {[[30, 9], [42, 13], [55, 17]].map(([rx, ry]) => (
+          <ellipse key={rx} cx="76" cy="77" rx={rx} ry={ry} fill="none" stroke="#ffc27a" stroke-width="0.5" opacity="0.35" />
         ))}
-        <path d="M14 46h132l14 44H0z" fill="#17171b" />
-        {[52, 60, 69, 79].map(y => (
-          <path key={y} d={`M${14 - (y - 46) * 0.32} ${y}h${132 + (y - 46) * 0.64}`} stroke="#fff" stroke-width="0.15" opacity="0.08" />
-        ))}
-        {/* Sombras. */}
         {[[50, 80, 24], [101, 80, 24], [138, 82, 21], [76, 78, 16]].map(([x, y, r]) => (
-          <ellipse key={x} cx={x} cy={y} rx={r} ry="4" fill="#000" opacity="0.45" />
+          <ellipse key={x} cx={x} cy={y} rx={r} ry="4" fill="#000" opacity="0.4" />
         ))}
-        <ellipse cx="76" cy="92" rx="15" ry="7" fill="#26262c" stroke="#000" stroke-width="0.6" />
-        <ellipse cx="76" cy="91" rx="12" ry="5" fill="none" stroke="#45454e" stroke-width="0.4" />
+        {/* Reflejo de cada platillo en el aire. */}
+        {[[34, 14, 34], [78, 10, 26], [126, 17, 38], [21, 46, 29]].map(([x, y, r]) => (
+          <ellipse key={x} cx={x} cy={y} rx={r} ry={r! * 0.6} fill="url(#calido)" opacity="0.4" />
+        ))}
+        <ellipse cx="76" cy="92" rx="15" ry="7" fill="#26162a" stroke="#000" stroke-width="0.6" />
+        <ellipse cx="76" cy="91" rx="12" ry="5" fill="none" stroke="#c9822f" stroke-width="0.4" />
       </g>
       {soporte(34, 14)}
       {soporte(126, 17)}
+      {soporte(78, 10)}
       {soporte(21, 48)}
       {soporte(76, 62)}
       {soporte(117, 44)}
@@ -227,6 +241,13 @@ export const DibujoBateria = ({ zona, teclas }: { zona: Zona; teclas: Teclas }) 
         {platillo('crash', 34, 14, 23, 11)}
         {letra('crash', 34, 20)}
       </g>
+      {/* China: el borde va doblado hacia arriba. */}
+      <g {...zona('china')}>
+        {platillo('china', 78, 10, 17, 8.5)}
+        <ellipse cx="78" cy="10" rx="13.5" ry="6.7" fill="none" stroke="#5c3d0e" stroke-width="0.9" class={sinToque} />
+        <ellipse cx="78" cy="9.4" rx="13.5" ry="6.7" fill="none" stroke="#ffe9a8" stroke-width="0.35" class={sinToque} />
+        {letra('china', 78, 13)}
+      </g>
       <g {...zona('ride')}>
         {platillo('ride', 126, 17, 26, 13)}
         {letra('ride', 126, 26)}
@@ -237,15 +258,15 @@ export const DibujoBateria = ({ zona, teclas }: { zona: Zona; teclas: Teclas }) 
       </g>
 
       <g {...zona('tom1')}>
-        {tambor('tom1', 62, 28, 13, 10, 10, 'url(#ambar)')}
+        {tambor('tom1', 62, 28, 13, 10, 10, 'url(#blanco)')}
         {letra('tom1', 62, 28)}
       </g>
       <g {...zona('tom2')}>
-        {tambor('tom2', 92, 27, 14.5, 11, 11, 'url(#ambar)')}
+        {tambor('tom2', 92, 27, 14.5, 11, 11, 'url(#blanco)')}
         {letra('tom2', 92, 27)}
       </g>
       <g {...zona('tom-piso')}>
-        {tambor('tom-piso', 138, 56, 18, 13, 18, 'url(#ambar)')}
+        {tambor('tom-piso', 138, 56, 18, 13, 18, 'url(#blanco)')}
         {letra('tom-piso', 138, 56)}
       </g>
 

@@ -16,7 +16,7 @@ Instrumentos musicales en el navegador, para móvil y escritorio. Toca, graba y 
 - Vista de batería dibujada o de pads.
 - Kits Rock, Pop, Rock 80's y Electrónico.
 - Cada pieza muestra su tecla, y todas se pueden reasignar.
-- Golpear cerca del centro suena más fuerte; el hi-hat cerrado corta al abierto.
+- El clic, el toque y la tecla golpean con la misma fuerza; el hi-hat cerrado corta al abierto.
 
 ### Estudio
 - Proyectos con hasta 8 pistas, grabadas con el teclado o la batería, o cargadas desde un archivo.

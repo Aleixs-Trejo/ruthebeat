@@ -3,4 +3,5 @@ Muestras bajo licencia Creative Commons Attribution 3.0 (https://creativecommons
 piano/: Salamander Grand Piano, por Alexander Holm. Obtenidas de https://github.com/Tonejs/audio
 guitarra/ y chelo/: https://github.com/nbrosowsky/tonejs-instruments
 
-bateria/: Virtuosity Drums, de Versilian Studios y Karoryfer Samples (CC0 1.0, dominio público). https://github.com/sfzinstruments/virtuosity_drums
+bateria/: bombo, hi-hat (cerrado, abierto y pedal), crash, china, ride, campana y los tres toms son de libre uso, aportadas por el autor.
+El resto: Virtuosity Drums, de Versilian Studios y Karoryfer Samples (CC0 1.0, dominio público). https://github.com/sfzinstruments/virtuosity_drums

@@ -2,7 +2,7 @@ import { useStore } from '@nanostores/preact';
 import { Drum, Grid3x3 } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { etiquetaTecla, fuerzaPorDistancia, KITS, PIEZAS, piezaPorTecla, type IdPieza, type Teclas } from '../lib/bateria';
+import { etiquetaTecla, KITS, PIEZAS, piezaPorTecla, type IdPieza, type Teclas } from '../lib/bateria';
 import { $cargandoKit, $golpe, $kit, $teclas, $vista, alternarVista, cambiarKit, cargarBateria, golpear } from '../stores/bateria';
 import { cargarSonido } from '../stores/teclado';
 import { BarraComun, tecladoOcupado } from './BarraComun';
@@ -12,12 +12,6 @@ import { BOTON_ICONO } from './estilos';
 
 const pieza = (id: IdPieza) => PIEZAS.find(p => p.id === id)!;
 
-// Qué tan lejos del centro se tocó: 0 en el centro, 1 en el borde.
-const distancia = (e: PointerEvent, elemento: Element) => {
-  const caja = elemento.getBoundingClientRect();
-  return Math.hypot((e.clientX - caja.left) / (caja.width / 2) - 1, (e.clientY - caja.top) / (caja.height / 2) - 1);
-};
-
 // Lo que convierte un elemento en una pieza tocable.
 const crearZona = (teclas: Teclas) => (id: IdPieza) => ({
   role: 'button',
@@ -26,8 +20,7 @@ const crearZona = (teclas: Teclas) => (id: IdPieza) => ({
   class: 'cursor-pointer',
   onPointerDown: (e: PointerEvent) => {
     e.preventDefault();
-    const parche = (e.currentTarget as Element).querySelector(`[data-pieza="${id}"]`) ?? (e.currentTarget as Element);
-    golpear(pieza(id), fuerzaPorDistancia(distancia(e, parche)));
+    golpear(pieza(id));
   },
   onKeyDown: (e: KeyboardEvent) => {
     if (e.key !== 'Enter' || e.repeat) return;
@@ -49,8 +42,8 @@ const Pads = ({ teclas }: { teclas: Teclas }) => (
         key={id}
         type="button"
         data-pieza={id}
-        class={`flex min-h-0 touch-none flex-col items-center justify-center rounded-xl border border-black text-sm font-bold text-fondo select-none ${COLORES[id] ?? 'bg-ambar'} ${id === 'bombo' ? 'col-span-2 portrait:col-span-2' : ''}`}
-        onPointerDown={e => golpear(pieza(id), fuerzaPorDistancia(distancia(e, e.currentTarget) * 0.6))}
+        class={`flex min-h-0 touch-none flex-col items-center justify-center rounded-xl border border-black text-sm font-bold text-fondo select-none ${COLORES[id] ?? 'bg-ambar'}`}
+        onPointerDown={() => golpear(pieza(id))}
         // Con teclado (Enter) no hay toque previo.
         onClick={e => e.detail === 0 && golpear(pieza(id))}
       >
@@ -84,7 +77,9 @@ export default function Bateria({ children }: { children?: ComponentChildren }) 
     const apagar = $golpe.listen(golpe => {
       escena.current
         ?.querySelectorAll(`[data-pieza="${golpe!.id}"]`)
-        .forEach(el => el.animate([{ filter: 'brightness(1.9) drop-shadow(0 0 6px #fff)', scale: '0.97' }, { filter: 'none', scale: '1' }], { duration: 220, easing: 'ease-out' }));
+        .forEach(el => el.animate([{ filter: 'brightness(1.6) drop-shadow(0 0 8px #ffd27a)', scale: '0.97' }, { filter: 'none', scale: '1' }], { duration: 220, easing: 'ease-out' }));
+      // La luz del golpe rebota en el piso del escenario.
+      escena.current?.querySelector('[data-luz]')?.animate([{ opacity: 1 }, { opacity: 0.55 }], { duration: 320, easing: 'ease-out' });
     });
     return () => {
       window.removeEventListener('keydown', alPulsar);
@@ -118,7 +113,7 @@ export default function Bateria({ children }: { children?: ComponentChildren }) 
       {vista === 'bateria' && <p class="hidden bg-panel px-2 py-1 text-center text-sm portrait:block sm:portrait:hidden">Gira el teléfono para ver las piezas más grandes.</p>}
       <div
         ref={escena}
-        class={`min-h-0 flex-1 touch-none p-2 ${vista === 'bateria' ? 'bg-neutral-800' : ''}`}
+        class={`min-h-0 flex-1 touch-none overflow-hidden p-2 ${vista === 'bateria' ? 'bg-escenario' : ''}`}
       >
         {vista === 'bateria' ? <DibujoBateria zona={crearZona(teclas)} teclas={teclas} /> : <Pads teclas={teclas} />}
       </div>

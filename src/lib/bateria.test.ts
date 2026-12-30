@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { asignarTecla, cortaAbierto, etiquetaTecla, fuerzaPorDistancia, KITS, leerKit, leerTeclas, leerVista, PIEZAS, piezaPorTecla, TECLAS_INICIALES } from './bateria';
+import { asignarTecla, cortaAbierto, etiquetaTecla, KITS, leerKit, leerTeclas, leerVista, PIEZAS, piezaPorTecla, TECLAS_INICIALES } from './bateria';
 
 test('cada pieza tiene tecla propia y su muestra existe', () => {
   expect(new Set(Object.values(TECLAS_INICIALES)).size).toBe(PIEZAS.length);
@@ -28,12 +28,6 @@ test('lo guardado que no sirve no deja teclas repetidas ni inválidas', () => {
 
 test('cada código tiene un nombre corto', () => {
   expect(['KeyA', 'Digit1', 'Numpad2', 'Space', 'Comma', 'ArrowUp'].map(etiquetaTecla)).toEqual(['A', '1', 'N2', 'Espacio', ',', '↑']);
-});
-
-test('el centro suena más fuerte que el borde', () => {
-  expect(fuerzaPorDistancia(0)).toBe(1);
-  expect(fuerzaPorDistancia(1)).toBe(0.55);
-  expect(fuerzaPorDistancia(3)).toBe(0.55);
 });
 
 test('solo el hi-hat cerrado o de pedal corta al abierto', () => {

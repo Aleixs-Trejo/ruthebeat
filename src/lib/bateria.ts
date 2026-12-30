@@ -1,6 +1,6 @@
 export type IdPieza =
   | 'bombo' | 'caja' | 'aro' | 'hihat' | 'hihat-abierto' | 'hihat-pedal' | 'tom1' | 'tom2' | 'tom-piso'
-  | 'crash' | 'ride' | 'campana' | 'cencerro' | 'pandereta';
+  | 'crash' | 'china' | 'ride' | 'campana' | 'cencerro' | 'pandereta';
 
 export interface Pieza {
   id: IdPieza;
@@ -9,21 +9,21 @@ export interface Pieza {
   tecla: string;
   muestra: string;
   volumen: number;
-  velocidad?: number;
 }
 
 export const PIEZAS: Pieza[] = [
-  { id: 'crash', nombre: 'Crash', tecla: 'KeyR', muestra: 'crash', volumen: 0.8 },
-  { id: 'tom1', nombre: 'Tom 1', tecla: 'KeyF', muestra: 'tom', volumen: 0.8 },
-  { id: 'tom2', nombre: 'Tom 2', tecla: 'KeyG', muestra: 'tom', volumen: 0.8, velocidad: 0.82 },
-  { id: 'ride', nombre: 'Ride', tecla: 'KeyJ', muestra: 'ride', volumen: 0.8 },
-  { id: 'campana', nombre: 'Campana', tecla: 'KeyU', muestra: 'campana', volumen: 0.7 },
-  { id: 'hihat-abierto', nombre: 'Hi-hat abierto', tecla: 'KeyE', muestra: 'hihat-abierto', volumen: 0.5 },
+  { id: 'crash', nombre: 'Crash', tecla: 'KeyR', muestra: 'crash', volumen: 0.45 },
+  { id: 'china', nombre: 'China', tecla: 'KeyI', muestra: 'china', volumen: 0.45 },
+  { id: 'tom1', nombre: 'Tom 1', tecla: 'KeyF', muestra: 'tom1', volumen: 1.2 },
+  { id: 'tom2', nombre: 'Tom 2', tecla: 'KeyG', muestra: 'tom2', volumen: 1.2 },
+  { id: 'ride', nombre: 'Ride', tecla: 'KeyJ', muestra: 'ride', volumen: 0.6 },
+  { id: 'campana', nombre: 'Campana', tecla: 'KeyU', muestra: 'campana', volumen: 0.5 },
+  { id: 'hihat-abierto', nombre: 'Hi-hat abierto', tecla: 'KeyE', muestra: 'hihat-abierto', volumen: 0.4 },
   { id: 'hihat', nombre: 'Hi-hat', tecla: 'KeyD', muestra: 'hihat', volumen: 0.7 },
-  { id: 'caja', nombre: 'Caja', tecla: 'KeyS', muestra: 'caja', volumen: 0.8 },
-  { id: 'tom-piso', nombre: 'Tom de piso', tecla: 'KeyH', muestra: 'tom-piso', volumen: 0.85 },
+  { id: 'caja', nombre: 'Caja', tecla: 'KeyS', muestra: 'caja', volumen: 1.3 },
+  { id: 'tom-piso', nombre: 'Tom de piso', tecla: 'KeyH', muestra: 'tom-piso', volumen: 1.15 },
   { id: 'aro', nombre: 'Aro', tecla: 'KeyA', muestra: 'aro', volumen: 0.6 },
-  { id: 'bombo', nombre: 'Bombo', tecla: 'Space', muestra: 'bombo', volumen: 1 },
+  { id: 'bombo', nombre: 'Bombo', tecla: 'Space', muestra: 'bombo', volumen: 0.65 },
   { id: 'hihat-pedal', nombre: 'Pedal', tecla: 'KeyC', muestra: 'hihat-pedal', volumen: 0.6 },
   { id: 'cencerro', nombre: 'Cencerro', tecla: 'KeyK', muestra: 'cencerro', volumen: 0.4 },
   { id: 'pandereta', nombre: 'Pandereta', tecla: 'KeyL', muestra: 'pandereta', volumen: 0.45 },
@@ -65,9 +65,6 @@ export const leerTeclas = (guardado: string | null): Teclas => {
 export const piezaPorTecla = (teclas: Teclas, codigo: string) => PIEZAS.find(p => teclas[p.id] === codigo);
 
 export const cortaAbierto = (id: IdPieza) => id === 'hihat' || id === 'hihat-pedal';
-
-// distancia: 0 en el centro de la pieza, 1 en su borde.
-export const fuerzaPorDistancia = (distancia: number) => Math.round((1 - 0.45 * Math.min(1, distancia)) * 100) / 100;
 
 export interface Kit {
   id: 'rock' | 'pop' | 'rock80' | 'electronico';

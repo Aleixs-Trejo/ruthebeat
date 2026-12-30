@@ -107,6 +107,7 @@ export const crearBateria = (salida: Tone.ToneAudioNode) => {
     tom2: v => tono(200, 120, 0.4, v),
     'tom-piso': v => tono(140, 80, 0.55, v),
     crash: v => ruido(4000, 1.6, v),
+    china: v => (ruido(3000, 1.1, v), tono(420, 400, 0.5, v * 0.2, 'square')),
     ride: v => (tono(520, 515, 0.9, v * 0.25, 'square'), ruido(7000, 0.9, v * 0.5)),
     // Parciales sin relación armónica: es lo que suena a metal.
     campana: v => (tono(1180, 1178, 1.4, v * 0.35), tono(1760, 1757, 1.1, v * 0.25), tono(2650, 2646, 0.8, v * 0.15), tono(3940, 3935, 0.45, v * 0.1)),
@@ -133,7 +134,7 @@ export const crearBateria = (salida: Tone.ToneAudioNode) => {
       sala.buffer = impulso(nuevo.reverb.segundos);
       envio.gain.value = nuevo.reverb.mezcla;
     },
-    tocar: ({ id, muestra, volumen, velocidad = 1 }: Pieza, fuerza: number, en = contexto.currentTime) => {
+    tocar: ({ id, muestra, volumen }: Pieza, fuerza: number, en = contexto.currentTime) => {
       cuando = en;
       if (cortaAbierto(id)) cortar();
       seco = id === 'bombo' && (kit.id === 'rock' || kit.id === 'pop');
@@ -144,19 +145,11 @@ export const crearBateria = (salida: Tone.ToneAudioNode) => {
       else {
         const fuente = contexto.createBufferSource();
         fuente.buffer = buffer;
-        fuente.playbackRate.value = velocidad;
         ganancia = contexto.createGain();
-        // La grabación de la campana sola no suena a campana: se reparte con el tono metálico.
-        ganancia.gain.value = id === 'campana' ? nivel * 0.6 : nivel;
+        ganancia.gain.value = nivel;
         Tone.connect(fuente, ganancia);
         conectar(ganancia);
         fuente.start(cuando);
-        if (id === 'campana') SINTESIS.campana(nivel * 0.6);
-        // El golpe de la maza: un chasquido y un empujón grave muy cortos.
-        if (id === 'bombo') {
-          ruido(2500, 0.018, nivel * 0.5);
-          tono(190, 60, 0.09, nivel * 0.8);
-        }
         if (kit.fuente === 'capa' && CON_CAPA.includes(id)) SINTESIS[id](nivel * 0.45);
       }
       if (id === 'hihat-abierto') abiertos.push(ganancia);

@@ -50,9 +50,9 @@ export const alternarVista = () => {
 };
 
 let golpes = 0;
-export const golpear = (pieza: Pieza, fuerza = 1) => {
-  tocar(pieza, fuerza);
-  anotarGolpe(pieza.id, fuerza);
+export const golpear = (pieza: Pieza) => {
+  tocar(pieza, 1);
+  anotarGolpe(pieza.id, 1);
   $golpe.set({ id: pieza.id, n: ++golpes });
 };
 
