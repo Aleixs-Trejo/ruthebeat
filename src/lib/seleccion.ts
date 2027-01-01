@@ -1,0 +1,67 @@
+import { PIEZAS, type IdPieza } from './bateria';
+import { esDelPiano } from './piano';
+import { COMPASES_MAXIMOS, encajar, fijarCompases, partesDe, type Casilla, type Secuencia } from './secuencia';
+
+// Batería: el lugar en PIEZAS. Teclado: -midi, porque lo agudo va arriba.
+export const filaDe = ({ pieza, midi }: { pieza?: IdPieza; midi?: number }) => (pieza ? PIEZAS.findIndex(p => p.id === pieza) : -midi!);
+
+// pasoHasta no se incluye; las filas sí.
+export interface Recuadro {
+  pasoDesde: number;
+  pasoHasta: number;
+  filaDesde: number;
+  filaHasta: number;
+}
+
+export interface Portapapeles {
+  ancho: number;
+  notas: { dPaso: number; dFila: number; largo: number; fuerza?: number }[];
+}
+
+export const enRecuadro = (s: Secuencia, r: Recuadro) =>
+  s.casillas.filter(c => c.paso < r.pasoHasta && c.paso + c.largo > r.pasoDesde && filaDe(c) >= r.filaDesde && filaDe(c) <= r.filaHasta);
+
+// Hasta el inicio y el final reales de las notas elegidas: la copia no cae sobre el original.
+export const abarcar = (r: Recuadro, notas: Casilla[]): Recuadro => ({
+  ...r,
+  pasoDesde: Math.min(r.pasoDesde, ...notas.map(c => c.paso)),
+  pasoHasta: Math.max(r.pasoHasta, ...notas.map(c => c.paso + c.largo)),
+});
+
+export const todo = (s: Secuencia): Recuadro | undefined => {
+  if (!s.casillas.length) return;
+  const filas = s.casillas.map(filaDe);
+  return { pasoDesde: 0, pasoHasta: partesDe(s), filaDesde: Math.min(...filas), filaHasta: Math.max(...filas) };
+};
+
+// Una nota que empieza antes del recuadro da un dPaso negativo: se mueve entera.
+export const copiar = (notas: Casilla[], r: Recuadro): Portapapeles => ({
+  ancho: r.pasoHasta - r.pasoDesde,
+  notas: notas.map(c => ({ dPaso: c.paso - r.pasoDesde, dFila: filaDe(c) - r.filaDesde, largo: c.largo, ...(c.fuerza && { fuerza: c.fuerza }) })),
+});
+
+export const quitar = <T extends Secuencia>(s: T, notas: Casilla[]): T => ({ ...s, casillas: s.casillas.filter(c => !notas.includes(c)) });
+
+export const pegar = (s: Secuencia, p: Portapapeles, paso: number, fila: number, origen: 'teclado' | 'bateria') => {
+  const limite = partesDe({ ...s, compases: COMPASES_MAXIMOS });
+  const caben = p.notas.flatMap(({ dPaso, dFila, largo, fuerza }): Casilla[] => {
+    const donde = paso + dPaso;
+    const f = fila + dFila;
+    const pieza = origen === 'bateria' ? PIEZAS[f]?.id : undefined;
+    if (donde < 0 || donde >= limite || (origen === 'bateria' ? !pieza : !esDelPiano(-f))) return [];
+    return [{ paso: donde, largo: Math.min(largo, limite - donde), ...(pieza ? { pieza } : { midi: -f }), ...(fuerza && { fuerza }) }];
+  });
+  // Solo se alarga hasta donde empieza o termina lo pegado.
+  const final = Math.max(0, ...caben.map(c => c.paso + (c.pieza ? 1 : c.largo)));
+  let compases = s.compases;
+  while (compases < COMPASES_MAXIMOS && partesDe({ ...s, compases }) < final) compases++;
+  const base = compases === s.compases ? s : fijarCompases(s, compases);
+  const { casillas: pegadas, pierde, altera } = encajar(base, caben);
+  const quedan = base.casillas.flatMap(c => {
+    const encima = pegadas.filter(n => filaDe(n) === filaDe(c) && n.paso < c.paso + c.largo && n.paso + n.largo > c.paso);
+    if (!encima.length) return [c];
+    const corte = Math.min(...encima.map(n => n.paso));
+    return corte > c.paso ? [{ ...c, largo: corte - c.paso }] : [];
+  });
+  return { secuencia: { ...base, casillas: [...quedan, ...pegadas] }, pegadas, descarta: caben.length < p.notas.length, ajusta: pierde || altera };
+};

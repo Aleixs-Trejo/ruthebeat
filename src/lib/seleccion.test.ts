@@ -1,0 +1,75 @@
+import { expect, test } from 'bun:test';
+import { PIEZAS, type IdPieza } from './bateria';
+import { alargar, alternar, dividir, secuenciaVacia, type Secuencia } from './secuencia';
+import { abarcar, copiar, enRecuadro, filaDe, pegar, quitar, todo } from './seleccion';
+
+const poner = (s: Secuencia, ...c: { paso: number; pieza?: IdPieza; midi?: number; fuerza?: number }[]) => c.reduce(alternar<Secuencia>, s);
+const caja = filaDe({ pieza: 'caja' });
+const r = { pasoDesde: 0, pasoHasta: 12, filaDesde: caja, filaHasta: caja };
+const base = poner(secuenciaVacia(), { paso: 3, pieza: 'caja', fuerza: 1.4 });
+const clip = copiar(enRecuadro(base, r), r);
+const pasos = (s: Secuencia) => s.casillas.map(c => c.paso).sort((a, b) => a - b);
+
+test('el recuadro toma las notas que toca', () => {
+  const larga = alargar(poner(secuenciaVacia(), { paso: 0, midi: 60 }), { paso: 0, midi: 60 }, 9);
+  expect(enRecuadro(larga, { pasoDesde: 6, pasoHasta: 9, filaDesde: -60, filaHasta: -60 })).toHaveLength(1);
+});
+
+test('pegar conserva silencios y fuerza', () => {
+  const { secuencia, pegadas } = pegar(base, clip, 12, caja, 'bateria');
+  expect(pasos(secuencia)).toEqual([3, 15]);
+  expect(pegadas[0]!.fuerza).toBe(1.4);
+});
+
+test('pegar más allá del final agrega compases', () => {
+  expect(pegar(base, clip, 48, caja, 'bateria').secuencia.compases).toBe(2);
+});
+
+test('pasado el compás 64 se descarta', () => {
+  const p = pegar(base, clip, 64 * 48, caja, 'bateria');
+  expect(p.descarta).toBe(true);
+  expect(p.pegadas).toEqual([]);
+  expect(p.secuencia.compases).toBe(1);
+});
+
+test('una fila o un paso fuera de rango se descartan', () => {
+  expect(pegar(base, clip, 0, PIEZAS.length, 'bateria').descarta).toBe(true);
+  expect(pegar(base, clip, -12, caja, 'bateria').descarta).toBe(true);
+});
+
+test('en otra fila el teclado transporta', () => {
+  const s = poner(secuenciaVacia(), { paso: 0, midi: 60 });
+  const p = copiar(s.casillas, todo(s)!);
+  expect(pegar(s, p, 12, -62, 'teclado').pegadas[0]!.midi).toBe(62);
+});
+
+test('lo pegado reemplaza y recorta lo que se cruza', () => {
+  const larga = alargar(poner(secuenciaVacia(), { paso: 0, midi: 60 }), { paso: 0, midi: 60 }, 45);
+  const corta = poner(secuenciaVacia(), { paso: 0, midi: 60 });
+  const p = pegar(larga, copiar(corta.casillas, todo(corta)!), 12, -60, 'teclado');
+  expect(p.secuencia.casillas.map(c => [c.paso, c.largo])).toEqual([[0, 12], [12, 3]]);
+});
+
+test('en tresillos se ajusta a la casilla y avisa', () => {
+  const p = pegar(dividir(base, 1, 1, 3).secuencia, clip, 12, caja, 'bateria');
+  expect(p.ajusta).toBe(true);
+  expect(p.pegadas[0]!.paso).toBe(16);
+});
+
+test('mover es quitar y pegar', () => {
+  expect(pasos(pegar(quitar(base, base.casillas), clip, 12, caja, 'bateria').secuencia)).toEqual([15]);
+});
+
+test('sin notas no hay nada que seleccionar', () => {
+  expect(todo(secuenciaVacia())).toBeUndefined();
+});
+
+test('el recuadro crece hasta cubrir las notas que toca: duplicar no recorta el original', () => {
+  const larga = alargar(poner(secuenciaVacia(), { paso: 0, midi: 60 }), { paso: 0, midi: 60 }, 21);
+  const toque = { pasoDesde: 12, pasoHasta: 15, filaDesde: -60, filaHasta: -60 };
+  const notas = enRecuadro(larga, toque);
+  const amplio = abarcar(toque, notas);
+  expect([amplio.pasoDesde, amplio.pasoHasta]).toEqual([0, 24]);
+  const p = pegar(larga, copiar(notas, amplio), amplio.pasoHasta, -60, 'teclado');
+  expect(p.secuencia.casillas.map(c => [c.paso, c.largo])).toEqual([[0, 24], [24, 24]]);
+});

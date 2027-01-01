@@ -1,7 +1,8 @@
 import { Component } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { IdPieza } from '../lib/bateria';
-import { alargar, alternar, barras, casillaEn, celdasDe, divisionDe, partesDe, tiemposDe, type Division, type Secuencia } from '../lib/secuencia';
+import { alargar, alternar, barras, casillaEn, celdasDe, divisionDe, partesDe, tiemposDe, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
+import { filaDe, type Portapapeles, type Recuadro } from '../lib/seleccion';
 
 export interface Fila {
   clave: string;
@@ -30,7 +31,30 @@ interface Props {
   // Con una división elegida, la regla cambia tiempos en vez de mover la línea.
   modo: Division | null;
   alDividir: (desde: number, hasta: number) => void;
+  seleccion: Casilla[];
+  // Modo «Seleccionar»: arrastrar dibuja el recuadro sin tecla.
+  seleccionando: boolean;
+  // Lo que sigue al cursor hasta que un clic lo suelta.
+  pegando?: Portapapeles;
+  alSeleccionar: (recuadro: Recuadro | null) => void;
+  alMover: (dPaso: number, dFila: number) => void;
+  alSoltarPegado: (paso: number, fila: number) => void;
 }
+
+interface Punto {
+  paso: number;
+  fila: number;
+}
+
+interface Sombra extends Punto {
+  largo: number;
+}
+
+// La casilla bajo el puntero.
+const puntoDe = (elemento: Element | null | undefined): Punto | undefined => {
+  const casilla = elemento?.closest<HTMLElement>('[data-paso]');
+  return casilla ? { paso: Number(casilla.dataset.paso), fila: Number(casilla.dataset.fila) } : undefined;
+};
 
 interface Acciones {
   abajo: (e: PointerEvent, fila: Fila, paso: number) => void;
@@ -50,6 +74,10 @@ interface PropsFila {
   teclas: boolean;
   secuencia: Secuencia;
   acciones: { current: Acciones };
+  seleccion: Casilla[];
+  sombra: Sombra[];
+  recuadro?: Recuadro;
+  seleccionando: boolean;
 }
 
 // Con 64 compases son miles de botones: solo se redibuja la fila que cambió.
@@ -60,7 +88,8 @@ class FilaCasillas extends Component<PropsFila> {
     return antes.firma !== ahora.firma || antes.ancho !== ahora.ancho || antes.fila.clave !== ahora.fila.clave;
   }
 
-  render({ fila, ancho, teclas, secuencia, acciones }: PropsFila) {
+  render({ fila, ancho, teclas, secuencia, acciones, seleccion, sombra, recuadro, seleccionando }: PropsFila) {
+    const numero = filaDe(fila);
     const celdas = celdasDe(secuencia);
     // Cada tiempo con su compás y su lugar dentro de él.
     const tiempos = barras(secuencia).flatMap((barra, compas) => barra.tiempos.map((t, k) => ({ ...t, compas, k, desde: barra.inicio })));
@@ -74,22 +103,28 @@ class FilaCasillas extends Component<PropsFila> {
             <div key={tiempo} class="flex gap-0.5" style={{ flex: baseDe(ancho, t.largo) }}>
               {celdas
                 .filter(c => c.tiempo === tiempo)
-                .map(({ paso }, i) => {
+                .map(({ paso, largo }, i) => {
                   const casilla = casillaEn(secuencia, { pieza: fila.pieza, midi: fila.midi, paso });
                   const sigue = !!casilla && casilla.paso < paso;
                   const golpe = casilla?.fuerza ?? 1;
                   // Suave se ve apagado; el acento lleva un borde interior.
-                  const fondo = casilla ? (golpe < 1 ? 'bg-ambar/45' : golpe > 1 ? 'bg-ambar shadow-[inset_0_0_0_3px_white]' : 'bg-ambar') : tiempo % 2 ? 'bg-tecla-oscura' : 'bg-fondo';
+                  const marcada = !!recuadro && numero >= recuadro.filaDesde && numero <= recuadro.filaHasta && paso >= recuadro.pasoDesde && paso < recuadro.pasoHasta;
+                  const elegida = !!casilla && (marcada || seleccion.includes(casilla));
+                  const enSombra = sombra.some(n => n.fila === numero && n.paso < paso + largo && n.paso + n.largo > paso);
+                  // Con el dedo, aquí el arrastre no debe desplazar la tira.
+                  const toque = elegida || (seleccionando && !seleccion.length) ? 'touch-none' : teclas && casilla ? 'touch-pan-y' : 'touch-manipulation';
+                  const fondo = elegida ? 'bg-turquesa' : casilla ? (golpe < 1 ? 'bg-ambar/45' : golpe > 1 ? 'bg-ambar shadow-[inset_0_0_0_3px_white]' : 'bg-ambar') : tiempo % 2 ? 'bg-tecla-oscura' : 'bg-fondo';
                   const lugar = division === 4 || t.largo !== 12 ? `casilla ${(paso - t.desde) / 3 + 1}` : `tiempo ${t.k + 1}, ${division === 3 ? 'tresillo' : 'seisillo'} ${i + 1}`;
                   return (
                     <button
                       key={paso}
                       type="button"
                       data-paso={paso}
+                      data-fila={numero}
                       aria-pressed={!!casilla}
                       aria-label={`${fila.nombre}, compás ${t.compas + 1}, ${lugar}${golpe < 1 ? ', suave' : golpe > 1 ? ', acento' : ''}`}
                       // Sobre una nota, arrastrar de lado la alarga; en el resto, desplaza la tira.
-                      class={`h-8 min-w-0 flex-1 cursor-pointer rounded border border-black select-none ${fondo} ${sigue ? '-ml-0.5 rounded-l-none border-l-0' : ''} ${teclas && casilla ? 'touch-pan-y' : 'touch-manipulation'}`}
+                      class={`h-8 min-w-0 flex-1 cursor-pointer rounded border border-black select-none ${fondo} ${sigue ? '-ml-0.5 rounded-l-none border-l-0' : ''} ${toque} ${enSombra ? 'ring-2 ring-turquesa ring-inset' : ''}`}
                       onPointerDown={e => acciones.current.abajo(e, fila, paso)}
                       onPointerMove={e => acciones.current.mover(e)}
                       onPointerUp={() => acciones.current.soltar()}
@@ -107,9 +142,19 @@ class FilaCasillas extends Component<PropsFila> {
   }
 }
 
-export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, alPoner, posicion, marca, alBuscar, modo, alDividir }: Props) => {
+export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, alPoner, posicion, marca, alBuscar, modo, alDividir, seleccion, seleccionando, pegando, alSeleccionar, alMover, alSoltarPegado }: Props) => {
+  const gesto = useRef<{ mueve: boolean; desde: Punto; hasta: Punto } | null>(null);
+  const [trazo, setTrazo] = useState<{ mueve: boolean; desde: Punto; hasta: Punto } | null>(null);
+  const [cursor, setCursor] = useState<Punto | null>(null);
+  // Tras arrastrar, el clic que llega no cuenta.
+  const arrastrado = useRef(false);
+  // El recuadro libre, como el del escritorio: se mueve sin volver a dibujar la cuadrícula.
+  const lazo = useRef<HTMLDivElement>(null);
+  const origenLazo = useRef({ x: 0, y: 0 });
+  const conSombra = useRef(false);
+  conSombra.current = !!pegando;
   // La nota que se está estirando, y cómo estaba todo antes de crearla.
-  const arrastre = useRef<{ fila: Fila; paso: number; antes: Secuencia; actual: Secuencia; puesta: boolean; movido: boolean } | null>(null);
+  const arrastre = useRef<{ fila: Fila; paso: number; antes: Secuencia; actual: Secuencia; puesta: boolean; movido: boolean; fuera: boolean } | null>(null);
   const tiempos = tiemposDe(secuencia);
   const compases = barras(secuencia);
   const partes = partesDe(secuencia);
@@ -170,7 +215,8 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
       marca.style.left = `${posicion() * 100}%`;
       const x = marca.offsetLeft + marca.parentElement!.offsetLeft;
       // 96 px: el ancho de los nombres, fijos a la izquierda, y un respiro.
-      if (!enRegla.current && (x < caja.scrollLeft + 80 || x > caja.scrollLeft + caja.clientWidth - 16)) caja.scrollLeft = x - 96;
+      // Con un arrastre o la sombra, mover la tira cambiaría la casilla bajo el puntero.
+      if (!enRegla.current && !gesto.current && !conSombra.current && (x < caja.scrollLeft + 80 || x > caja.scrollLeft + caja.clientWidth - 16)) caja.scrollLeft = x - 96;
       cuadro = requestAnimationFrame(avanzar);
     };
     avanzar();
@@ -186,6 +232,117 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
     return { nueva, puesta };
   };
 
+  const recuadroDe = (a: Punto, b: Punto): Recuadro => {
+    const ultima = celdas.find(c => c.paso === Math.max(a.paso, b.paso))!;
+    return { pasoDesde: Math.min(a.paso, b.paso), pasoHasta: ultima.paso + ultima.largo, filaDesde: Math.min(a.fila, b.fila), filaHasta: Math.max(a.fila, b.fila) };
+  };
+  const elegidaEn = ({ paso, fila }: Punto) => seleccion.some(c => filaDe(c) === fila && c.paso <= paso && paso < c.paso + c.largo);
+  const dejar = () => {
+    gesto.current = null;
+    lazo.current!.hidden = true;
+    setTrazo(null);
+  };
+  const empezar = (e: PointerEvent) => {
+    arrastrado.current = false;
+    const punto = puntoDe(e.target as Element);
+    if (!punto || e.button !== 0) return;
+    // Con la sombra, el clic suelta; no se ponen notas y el dedo sigue desplazando.
+    if (pegando) return e.stopPropagation();
+    const conTecla = e.ctrlKey || e.metaKey;
+    const mueve = !conTecla && elegidaEn(punto);
+    const dibuja = conTecla || (!mueve && seleccionando && (e.pointerType === 'mouse' || !seleccion.length));
+    // Una nota sin elegir se puede seguir estirando.
+    if (!mueve && !dibuja && !seleccionando && teclas && (e.target as Element).getAttribute('aria-pressed') === 'true') return;
+    // Fuera de la selección, el clic la quita sin poner nada.
+    if (!mueve && !dibuja) return seleccion.length || seleccionando ? e.stopPropagation() : undefined;
+    e.stopPropagation();
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    const base = e.currentTarget as Element;
+    const { left, top } = base.getBoundingClientRect();
+    origenLazo.current = { x: e.clientX - left, y: e.clientY - top };
+    gesto.current = { mueve, desde: punto, hasta: punto };
+    setTrazo(gesto.current);
+  };
+  const seguir = (e: PointerEvent) => {
+    if (!gesto.current && !pegando) return;
+    if (pegando) return setCursor(puntoDe(document.elementFromPoint(e.clientX, e.clientY)) ?? null);
+    const caja = marco.current!;
+    const { left, right } = caja.getBoundingClientRect();
+    // shortcut: solo avanza mientras el puntero se mueve; si molesta, repetirlo con un intervalo.
+    // Solo tras cambiar de casilla: un toque tembloroso no debe correr la tira.
+    if (arrastrado.current && e.clientX > right - 32) caja.scrollLeft += 24;
+    else if (arrastrado.current && e.clientX < left + 112) caja.scrollLeft -= 24;
+    if (!gesto.current!.mueve) {
+      const base = (e.currentTarget as Element).getBoundingClientRect();
+      const x = Math.min(base.width, Math.max(0, e.clientX - base.left));
+      const y = Math.min(base.height, Math.max(0, e.clientY - base.top));
+      const { x: x0, y: y0 } = origenLazo.current;
+      Object.assign(lazo.current!.style, { left: `${Math.min(x, x0)}px`, top: `${Math.min(y, y0)}px`, width: `${Math.abs(x - x0)}px`, height: `${Math.abs(y - y0)}px` });
+      lazo.current!.hidden = false;
+    }
+    const punto = puntoDe(document.elementFromPoint(e.clientX, e.clientY));
+    if (!punto || (punto.paso === gesto.current!.hasta.paso && punto.fila === gesto.current!.hasta.fila)) return;
+    arrastrado.current = true;
+    gesto.current = { ...gesto.current!, hasta: punto };
+    setTrazo(gesto.current);
+  };
+  const terminar = (e: PointerEvent) => {
+    const g = gesto.current;
+    if (!g) return;
+    dejar();
+    const { left, right, top, bottom } = marco.current!.getBoundingClientRect();
+    const dentro = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
+    // Entre casillas vale la última que marcó la sombra. Soltar fuera de la cuadrícula no cambia nada.
+    const punto = puntoDe(document.elementFromPoint(e.clientX, e.clientY)) ?? (dentro ? g.hasta : undefined);
+    if (!punto) return;
+    if (!g.mueve) {
+      // El clic posterior no debe quitar lo recién elegido.
+      arrastrado.current = true;
+      return alSeleccionar(recuadroDe(g.desde, punto));
+    }
+    const dPaso = punto.paso - g.desde.paso;
+    const dFila = punto.fila - g.desde.fila;
+    if (dPaso || dFila) alMover(dPaso, dFila);
+  };
+  const pulsarMarco = (e: MouseEvent) => {
+    if (arrastrado.current) {
+      arrastrado.current = false;
+      return e.stopPropagation();
+    }
+    const punto = puntoDe(e.target as Element);
+    if (!punto) return;
+    if (pegando) {
+      e.stopPropagation();
+      setCursor(null);
+      return alSoltarPegado(punto.paso, punto.fila);
+    }
+    if (!seleccion.length && !seleccionando) return;
+    e.stopPropagation();
+    if (seleccion.length && !elegidaEn(punto)) alSeleccionar(null);
+  };
+
+  // A medio arrastre, Escape lo anula y las demás teclas no actúan.
+  useEffect(() => {
+    if (!trazo) return;
+    const frenar = (e: KeyboardEvent) => {
+      if (!['Escape', 'Delete', 'Backspace'].includes(e.key) && !e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape') dejar();
+    };
+    window.addEventListener('keydown', frenar, true);
+    return () => window.removeEventListener('keydown', frenar, true);
+  }, [!!trazo]);
+
+  const sombra: Sombra[] = pegando
+    ? cursor
+      ? pegando.notas.map(n => ({ paso: cursor.paso + n.dPaso, fila: cursor.fila + n.dFila, largo: n.largo }))
+      : []
+    : trazo?.mueve
+      ? seleccion.map(c => ({ paso: c.paso + trazo.hasta.paso - trazo.desde.paso, fila: filaDe(c) + trazo.hasta.fila - trazo.desde.fila, largo: c.largo }))
+      : [];
+  const recuadro = trazo && !trazo.mueve ? recuadroDe(trazo.desde, trazo.hasta) : undefined;
+
   acciones.current = {
     abajo: (e, fila, paso) => {
       atendido.current = false;
@@ -196,7 +353,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
       atendido.current = true;
       const { nueva, puesta } = casilla ? { nueva: secuencia, puesta: false } : pulsar(fila, paso);
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
-      arrastre.current = { fila, paso: casilla?.paso ?? paso, antes: secuencia, actual: nueva, puesta, movido: false };
+      arrastre.current = { fila, paso: casilla?.paso ?? paso, antes: secuencia, actual: nueva, puesta, movido: false, fuera: seleccion.length > 0 };
     },
     mover: e => {
       const a = arrastre.current;
@@ -212,7 +369,8 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
     soltar: () => {
       const a = arrastre.current;
       arrastre.current = null;
-      // Tocar una nota sin arrastrar la quita.
+      // Tocar una nota sin arrastrar la quita; con una selección, solo la deja.
+      if (a?.fuera && !a.movido) return alSeleccionar(null);
       if (a && !a.puesta && !a.movido) alCambiar(alternar(a.antes, { midi: a.fila.midi, paso: a.paso }));
     },
     anular: () => {
@@ -235,7 +393,14 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
 
   return (
     <div ref={marco} class="overflow-x-auto pb-2" role="group" aria-label="Cuadrícula">
-      <div class="relative flex w-max min-w-full flex-col gap-0.5 overflow-x-clip">
+      <div
+        class="relative flex w-max min-w-full flex-col gap-0.5 overflow-x-clip"
+        onPointerDownCapture={empezar}
+        onPointerMove={seguir}
+        onPointerUp={terminar}
+        onPointerCancel={dejar}
+        onClickCapture={pulsarMarco}
+      >
         <div
           role="slider"
           tabIndex={0}
@@ -292,13 +457,29 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
           <FilaCasillas
             key={fila.clave}
             fila={fila}
-            firma={secuencia.casillas.filter(c => c.pieza === fila.pieza && c.midi === fila.midi).map(c => `${c.paso}:${c.largo}:${c.fuerza}`).join() + JSON.stringify([secuencia.compases, secuencia.divisiones, secuencia.compas])}
+            firma={
+              secuencia.casillas.filter(c => c.pieza === fila.pieza && c.midi === fila.midi).map(c => `${c.paso}:${c.largo}:${c.fuerza}:${seleccion.includes(c)}`).join() +
+              JSON.stringify([
+                secuencia.compases,
+                secuencia.divisiones,
+                secuencia.compas,
+                sombra.filter(n => n.fila === filaDe(fila)),
+                recuadro && filaDe(fila) >= recuadro.filaDesde && filaDe(fila) <= recuadro.filaHasta && [recuadro.pasoDesde, recuadro.pasoHasta],
+                seleccionando,
+                seleccion.length > 0,
+              ])
+            }
+            seleccion={seleccion}
+            sombra={sombra}
+            recuadro={recuadro}
+            seleccionando={seleccionando}
             ancho={ancho}
             teclas={teclas}
             secuencia={secuencia}
             acciones={acciones}
           />
         ))}
+        <div ref={lazo} hidden class="pointer-events-none absolute z-20 border border-teal-800 bg-turquesa/40" aria-hidden="true" />
         <div ref={area} class="pointer-events-none absolute inset-y-0 right-0 left-[5.125rem] z-10" aria-hidden="true">
           <div ref={linea} class="absolute inset-y-0 w-0.5 bg-rosa">
             <div class="absolute top-0 -left-1 size-2.5 rounded-full bg-rosa" />

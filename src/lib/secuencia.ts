@@ -93,7 +93,7 @@ export const alargar = <T extends Secuencia>(s: T, c: Lugar, hasta: number): T =
 const conDivisiones = (s: Secuencia, divisiones: Record<number, 3 | 6>): Secuencia => ({ ...s, divisiones: Object.keys(divisiones).length ? divisiones : undefined });
 
 // Lleva las notas a las casillas de `s`. `pierde`: dos cayeron en la misma.
-const encajar = (s: Secuencia, notas: Casilla[]) => {
+export const encajar = (s: Secuencia, notas: Casilla[]) => {
   // Un inicio se queda dentro de su tiempo; un final puede caer en el borde.
   const acercar = (paso: number, esInicio: boolean) => {
     const t = ubicar(s, paso);

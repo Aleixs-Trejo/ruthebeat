@@ -11,12 +11,13 @@ import { crearHistorial, deshacer, iguales, registrar, rehacer } from '../lib/hi
 import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento } from '../lib/instrumentos';
 import { nombreNota } from '../lib/piano';
 import type { Pista } from '../lib/proyecto';
-import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, dividir, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia, type Division } from '../lib/secuencia';
+import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, dividir, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
 import { confirmar } from '../stores/confirmacion';
 import { detener, guardarSecuencia } from '../stores/estudio';
 import { avisar } from '../stores/toast';
 import { Cuadricula, type Fila } from './Cuadricula';
 import { BOTON, BOTON_ICONO, VENTANA } from './estilos';
+import { abarcar, copiar, enRecuadro, filaDe, pegar, quitar, todo, type Portapapeles, type Recuadro } from '../lib/seleccion';
 import { PanelEfectos } from './PanelEfectos';
 import { VentanaTramo } from './VentanaTramo';
 
@@ -29,6 +30,9 @@ const filasDe = (bateria: boolean, octava: number): Fila[] =>
         const nombre = nombreNota(midi);
         return { clave: nombre, nombre, midi, oscura: nombre.includes('#') };
       });
+
+// Lo copiado se conserva al abrir otra pista del mismo tipo.
+const copiado: Partial<Record<'teclado' | 'bateria', Portapapeles>> = {};
 
 const MODOS: { valor: Division | null; nombre: string }[] = [
   { valor: null, nombre: 'Mover línea' },
@@ -66,7 +70,13 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
   const [metronomo, setMetronomo] = useState(false);
   const [modo, setModo] = useState<Division | null>(null);
   const bateria = pista.origen === 'bateria';
+  const origen = bateria ? 'bateria' : 'teclado';
   const { secuencia } = borrador;
+  const [elegido, setElegido] = useState<{ recuadro: Recuadro; notas: Casilla[] } | null>(null);
+  const [seleccionando, setSeleccionando] = useState(false);
+  const [pegando, setPegando] = useState<Portapapeles>();
+  // Deshacer o limpiar pueden haber quitado notas elegidas.
+  const seleccion = elegido?.notas.filter(n => secuencia.casillas.includes(n)) ?? [];
   const casillas = partesDe(secuencia);
   const cambiar = (cambio: Partial<typeof inicial>, sigue = false) => {
     const perilla = !!cambio.efectos && Date.now() - ultimoEfecto.current < 800;
@@ -198,6 +208,58 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
 
   const alternarEscucha = () => (escuchando ? pausar() : setEscuchando(true));
 
+  const seleccionar = (recuadro: Recuadro | null | undefined) => {
+    const notas = recuadro ? enRecuadro(secuencia, recuadro) : [];
+    setElegido(notas.length ? { recuadro: abarcar(recuadro!, notas), notas } : null);
+  };
+  // Lo copiado vive fuera del componente: hay que redibujar para habilitar «Pegar».
+  const [, redibujar] = useState(0);
+  const copia = () => {
+    if (!seleccion.length) return;
+    copiado[origen] = copiar(seleccion, elegido!.recuadro);
+    redibujar(n => n + 1);
+  };
+  const borrar = () => {
+    if (!seleccion.length) return;
+    cambiar({ secuencia: quitar(secuencia, seleccion) });
+    setElegido(null);
+  };
+  const cortar = () => {
+    copia();
+    borrar();
+  };
+  const empezarPegado = () => copiado[origen] && setPegando(copiado[origen]);
+
+  // Pega, deja elegido lo pegado y avisa lo que no quedó igual.
+  const colocar = (sobre: Secuencia, que: Portapapeles, paso: number, fila: number) => {
+    const hecho = pegar(sobre, que, paso, fila, origen);
+    const avisos = [hecho.descarta && 'Parte de lo pegado no cabía y se descartó.', hecho.ajusta && 'Algunas notas se ajustaron a la casilla más cercana.'].filter(Boolean);
+    if (avisos.length) avisar(avisos.join(' '));
+    if (!hecho.pegadas.length) return;
+    cambiar({ secuencia: hecho.secuencia });
+    const filaHasta = Math.max(...hecho.pegadas.map(filaDe));
+    setElegido({ recuadro: { pasoDesde: paso, pasoHasta: paso + que.ancho, filaDesde: fila, filaHasta }, notas: hecho.pegadas });
+  };
+  const duplicar = () => {
+    if (!seleccion.length) return;
+    const { recuadro } = elegido!;
+    colocar(secuencia, copiar(seleccion, recuadro), recuadro.pasoHasta, recuadro.filaDesde);
+  };
+  const mover = (dPaso: number, dFila: number) => {
+    if (!seleccion.length) return;
+    const { recuadro } = elegido!;
+    colocar(quitar(secuencia, seleccion), copiar(seleccion, recuadro), recuadro.pasoDesde + dPaso, recuadro.filaDesde + dFila);
+  };
+
+  // Escape: primero el pegado, luego la selección y recién después el editor.
+  const salir = () => {
+    if (pegando) return setPegando(undefined);
+    if (seleccion.length) return setElegido(null);
+    void cancelar();
+  };
+
+  const conControl: Record<string, () => unknown> = { a: () => seleccionar(todo(secuencia)), c: copia, x: cortar, v: empezarPegado, b: duplicar };
+
   const atajos = useRef<(e: KeyboardEvent) => void>(undefined);
   atajos.current = e => {
     const destino = e.target as Element;
@@ -211,6 +273,12 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     } else if (e.type === 'keydown' && (e.ctrlKey || e.metaKey) && (tecla === 'z' || tecla === 'y')) {
       e.preventDefault();
       recorrer(tecla === 'y' || e.shiftKey ? rehacer : deshacer);
+    } else if (e.type === 'keydown' && (e.ctrlKey || e.metaKey) && Object.hasOwn(conControl, tecla)) {
+      e.preventDefault();
+      if (!e.repeat) conControl[tecla]!();
+    } else if (e.type === 'keydown' && (e.key === 'Delete' || e.key === 'Backspace') && seleccion.length) {
+      e.preventDefault();
+      borrar();
     }
   };
 
@@ -234,13 +302,13 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
       class={VENTANA}
       onCancel={e => {
         e.preventDefault();
-        void cancelar();
+        salir();
       }}
       onKeyDown={e => {
         // Escape dentro del panel de efectos cierra solo el panel.
         if (e.key !== 'Escape' || (e.target as Element).closest('dialog') !== dialogo.current) return;
         e.preventDefault();
-        void cancelar();
+        salir();
       }}
       // El navegador puede cerrarlo sin preguntar (Atrás en Android): se reabre y se pregunta.
       onClose={() => {
@@ -342,14 +410,56 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
 
         <div role="group" aria-label="Qué hace la regla" class="flex flex-wrap items-center gap-1 text-sm">
           {MODOS.map(m => (
-            <button key={m.nombre} type="button" class={`${BOTON} ${modo === m.valor ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`} aria-pressed={modo === m.valor} onClick={() => setModo(m.valor)}>
+            <button key={m.nombre} type="button" class={`${BOTON} ${!seleccionando && modo === m.valor ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`} aria-pressed={!seleccionando && modo === m.valor} onClick={() => {
+              setModo(m.valor);
+              setSeleccionando(false);
+            }}>
               {m.nombre}
             </button>
           ))}
+          <button
+            type="button"
+            class={`${BOTON} ${seleccionando ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`}
+            aria-pressed={seleccionando}
+            title="En computadora también con Ctrl + arrastrar"
+            onClick={() => {
+              setSeleccionando(!seleccionando);
+              setModo(null);
+              setElegido(null);
+              setPegando(undefined);
+            }}
+          >
+            Seleccionar
+          </button>
           {modo && <span class="text-white/70">Toca los números de arriba de la cuadrícula.</span>}
+          {(seleccionando || seleccion.length > 0 || pegando || copiado[origen]) && (
+            <div role="group" aria-label="Notas seleccionadas" class="flex flex-wrap items-center gap-1 sm:ml-2">
+              {[
+                { nombre: 'Copiar', atajo: 'Ctrl+C', hacer: copia, falta: !seleccion.length },
+                { nombre: 'Cortar', atajo: 'Ctrl+X', hacer: cortar, falta: !seleccion.length },
+                { nombre: 'Pegar', atajo: 'Ctrl+V', hacer: empezarPegado, falta: !copiado[origen] },
+                { nombre: 'Duplicar', atajo: 'Ctrl+B', hacer: duplicar, falta: !seleccion.length },
+                { nombre: 'Borrar', atajo: 'Supr', hacer: borrar, falta: !seleccion.length },
+              ].map(a => (
+                <button key={a.nombre} type="button" class={`${BOTON} bg-tecla-clara text-fondo`} title={a.atajo} disabled={a.falta} onClick={() => a.hacer()}>
+                  {a.nombre}
+                </button>
+              ))}
+              {pegando && <span class="text-white/70">Toca dónde pegar.</span>}
+            </div>
+          )}
         </div>
 
         <Cuadricula
+          seleccion={seleccion}
+          seleccionando={seleccionando}
+          pegando={pegando}
+          alSeleccionar={seleccionar}
+          alMover={mover}
+          alSoltarPegado={(paso, fila) => {
+            colocar(secuencia, pegando!, paso, fila);
+            setPegando(undefined);
+          }}
           modo={modo}
           alDividir={aplicarDivision}
           secuencia={secuencia}
