@@ -9,6 +9,7 @@ import { KITS, leerKit, PIEZAS } from '../lib/bateria';
 import { efectosIniciales, type EstadoEfectos } from '../lib/efectos';
 import { crearHistorial, deshacer, iguales, registrar, rehacer } from '../lib/historial';
 import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento, octavaDe } from '../lib/instrumentos';
+import { patronesPara, ponerPatron, type Patron } from '../lib/patrones';
 import { nombreNota } from '../lib/piano';
 import type { Pista } from '../lib/proyecto';
 import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, dividir, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
@@ -225,6 +226,12 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     }
     if (cambio.pierde && !(await confirmar('Algunas notas caen en la misma casilla y se perderán.', 'Cambiar'))) return;
     cambiar({ secuencia: cambio.secuencia });
+  };
+
+  const usarPatron = async (patron: Patron) => {
+    const puesto = ponerPatron(secuencia, patron);
+    if (puesto.reemplaza && !(await confirmar('Se reemplazarán las notas de los compases del patrón.', 'Reemplazar'))) return;
+    cambiar({ secuencia: puesto.secuencia });
   };
 
   const alternarEscucha = () => (escuchando ? pausar() : setEscuchando(true));
@@ -544,6 +551,24 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
                   <Plus aria-hidden="true" size={18} />
                   Compás
                 </button>
+                {bateria && patronesPara(secuencia).length > 0 && (
+                  <select
+                    class={SELECTOR}
+                    aria-label="Patrón de partida"
+                    value=""
+                    onChange={e => {
+                      const campo = e.currentTarget;
+                      const patron = patronesPara(secuencia).find(p => p.id === campo.value);
+                      campo.value = '';
+                      if (patron) void usarPatron(patron);
+                    }}
+                  >
+                    <option value="" disabled>Patrón…</option>
+                    {patronesPara(secuencia).map(p => (
+                      <option key={p.id} value={p.id}>{p.nombre}</option>
+                    ))}
+                  </select>
+                )}
                 <VentanaTramo
                   nombre="Repetir"
                   titulo="Copiar a continuación"
