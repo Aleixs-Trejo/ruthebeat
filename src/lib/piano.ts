@@ -1,6 +1,6 @@
 const NOMBRES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const MIDI_MIN = 21;
-const MIDI_MAX = 108;
+export const MIDI_MIN = 21;
+export const MIDI_MAX = 108;
 
 export const VISIBLES_MIN = 7;
 export const VISIBLES_MAX = 21;

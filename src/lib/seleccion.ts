@@ -1,5 +1,5 @@
 import { PIEZAS, type IdPieza } from './bateria';
-import { esDelPiano } from './piano';
+import { esDelPiano, MIDI_MAX, MIDI_MIN } from './piano';
 import { COMPASES_MAXIMOS, encajar, fijarCompases, partesDe, type Casilla, type Secuencia } from './secuencia';
 
 // Batería: el lugar en PIEZAS. Teclado: -midi, porque lo agudo va arriba.
@@ -64,4 +64,15 @@ export const pegar = (s: Secuencia, p: Portapapeles, paso: number, fila: number,
     return corte > c.paso ? [{ ...c, largo: corte - c.paso }] : [];
   });
   return { secuencia: { ...base, casillas: [...quedan, ...pegadas] }, pegadas, descarta: caben.length < p.notas.length, ajusta: pierde || altera };
+};
+
+// Recorta un movimiento para que ninguna nota se salga. limite: la última parte posible.
+export const frenar = (notas: Casilla[], dPaso: number, dFila: number, origen: 'teclado' | 'bateria', limite: number) => {
+  const filas = notas.map(filaDe);
+  const [primera, ultima] = origen === 'bateria' ? [0, PIEZAS.length - 1] : [-MIDI_MAX, -MIDI_MIN];
+  const entre = (valor: number, minimo: number, maximo: number) => Math.min(maximo, Math.max(minimo, valor)) + 0;
+  return {
+    dPaso: entre(dPaso, -Math.min(...notas.map(c => c.paso)), limite - Math.max(...notas.map(c => c.paso + c.largo))),
+    dFila: entre(dFila, primera - Math.min(...filas), ultima - Math.max(...filas)),
+  };
 };

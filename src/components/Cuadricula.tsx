@@ -1,8 +1,8 @@
 import { Component } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { IdPieza } from '../lib/bateria';
-import { alargar, alternar, barras, casillaEn, celdasDe, divisionDe, partesDe, tiemposDe, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
-import { filaDe, type Portapapeles, type Recuadro } from '../lib/seleccion';
+import { alargar, alternar, barras, casillaEn, celdasDe, COMPASES_MAXIMOS, divisionDe, partesDe, tiemposDe, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
+import { filaDe, frenar, type Portapapeles, type Recuadro } from '../lib/seleccion';
 
 export interface Fila {
   clave: string;
@@ -237,6 +237,9 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
     return { pasoDesde: Math.min(a.paso, b.paso), pasoHasta: ultima.paso + ultima.largo, filaDesde: Math.min(a.fila, b.fila), filaHasta: Math.max(a.fila, b.fila) };
   };
   const elegidaEn = ({ paso, fila }: Punto) => seleccion.some(c => filaDe(c) === fila && c.paso <= paso && paso < c.paso + c.largo);
+  // Cuánto se mueve la selección: se frena en los bordes para no perder notas.
+  const salto = (desde: Punto, hasta: Punto) =>
+    frenar(seleccion, hasta.paso - desde.paso, hasta.fila - desde.fila, teclas ? 'teclado' : 'bateria', partesDe({ ...secuencia, compases: COMPASES_MAXIMOS }));
   const dejar = () => {
     gesto.current = null;
     lazo.current!.hidden = true;
@@ -300,8 +303,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
       arrastrado.current = true;
       return alSeleccionar(recuadroDe(g.desde, punto));
     }
-    const dPaso = punto.paso - g.desde.paso;
-    const dFila = punto.fila - g.desde.fila;
+    const { dPaso, dFila } = salto(g.desde, punto);
     if (dPaso || dFila) alMover(dPaso, dFila);
   };
   const pulsarMarco = (e: MouseEvent) => {
@@ -334,12 +336,13 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
     return () => window.removeEventListener('keydown', frenar, true);
   }, [!!trazo]);
 
+  const movido = trazo?.mueve ? salto(trazo.desde, trazo.hasta) : undefined;
   const sombra: Sombra[] = pegando
     ? cursor
       ? pegando.notas.map(n => ({ paso: cursor.paso + n.dPaso, fila: cursor.fila + n.dFila, largo: n.largo }))
       : []
-    : trazo?.mueve
-      ? seleccion.map(c => ({ paso: c.paso + trazo.hasta.paso - trazo.desde.paso, fila: filaDe(c) + trazo.hasta.fila - trazo.desde.fila, largo: c.largo }))
+    : movido
+      ? seleccion.map(c => ({ paso: c.paso + movido.dPaso, fila: filaDe(c) + movido.dFila, largo: c.largo }))
       : [];
   const recuadro = trazo && !trazo.mueve ? recuadroDe(trazo.desde, trazo.hasta) : undefined;
 

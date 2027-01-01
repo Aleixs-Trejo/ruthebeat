@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { PIEZAS, type IdPieza } from './bateria';
 import { alargar, alternar, dividir, secuenciaVacia, type Secuencia } from './secuencia';
-import { abarcar, copiar, enRecuadro, filaDe, pegar, quitar, todo } from './seleccion';
+import { abarcar, copiar, enRecuadro, filaDe, frenar, pegar, quitar, todo } from './seleccion';
 
 const poner = (s: Secuencia, ...c: { paso: number; pieza?: IdPieza; midi?: number; fuerza?: number }[]) => c.reduce(alternar<Secuencia>, s);
 const caja = filaDe({ pieza: 'caja' });
@@ -72,4 +72,12 @@ test('el recuadro crece hasta cubrir las notas que toca: duplicar no recorta el 
   expect([amplio.pasoDesde, amplio.pasoHasta]).toEqual([0, 24]);
   const p = pegar(larga, copiar(notas, amplio), amplio.pasoHasta, -60, 'teclado');
   expect(p.secuencia.casillas.map(c => [c.paso, c.largo])).toEqual([[0, 24], [24, 24]]);
+});
+
+test('al mover, la selección se frena en los bordes sin perder notas', () => {
+  const s = poner(secuenciaVacia(), { paso: 0, pieza: 'crash' }, { paso: 6, pieza: 'caja' });
+  expect(frenar(s.casillas, -6, -3, 'bateria', 48)).toEqual({ dPaso: 0, dFila: 0 });
+  expect(frenar(s.casillas, 100, 100, 'bateria', 48)).toEqual({ dPaso: 39, dFila: PIEZAS.length - 1 - caja });
+  const tecla = poner(secuenciaVacia(), { paso: 0, midi: 108 });
+  expect(frenar(tecla.casillas, 3, -5, 'teclado', 48)).toEqual({ dPaso: 3, dFila: 0 });
 });
