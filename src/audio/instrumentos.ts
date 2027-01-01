@@ -15,6 +15,15 @@ const FABRICAS: Record<IdSintetizador, () => Tone.PolySynth<any>> = {
       envelope: { attack: 0.005, decay: 1.4, sustain: 0.15, release: 0.8 },
       modulationEnvelope: { attack: 0.002, decay: 0.4, sustain: 0.05, release: 0.5 },
     }),
+  bajo: () =>
+    new Tone.PolySynth(Tone.MonoSynth, {
+      volume: -3,
+      oscillator: { type: 'fatsawtooth', count: 2, spread: 8 },
+      envelope: { attack: 0.005, decay: 0.3, sustain: 0.6, release: 0.15 },
+      // El filtro se cierra tras el ataque: da el golpe de la cuerda.
+      filter: { type: 'lowpass', Q: 1 },
+      filterEnvelope: { attack: 0.002, decay: 0.18, sustain: 0.25, release: 0.2, baseFrequency: 90, octaves: 3.2 },
+    }),
   organo: () =>
     new Tone.PolySynth(Tone.Synth, {
       volume: -10,

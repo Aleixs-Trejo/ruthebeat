@@ -8,7 +8,7 @@ import { clicsDe, clicsEnBucle } from '../lib/cancion';
 import { KITS, leerKit, PIEZAS } from '../lib/bateria';
 import { efectosIniciales, type EstadoEfectos } from '../lib/efectos';
 import { crearHistorial, deshacer, iguales, registrar, rehacer } from '../lib/historial';
-import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento } from '../lib/instrumentos';
+import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento, octavaDe } from '../lib/instrumentos';
 import { nombreNota } from '../lib/piano';
 import type { Pista } from '../lib/proyecto';
 import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, dividir, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
@@ -53,7 +53,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
   const ultimoEfecto = useRef(0);
   const [octava, setOctava] = useState(() => {
     const primera = inicial.secuencia.casillas.find(c => c.midi)?.midi;
-    return primera ? Math.min(7, Math.max(1, Math.floor(primera / 12) - 1)) : 4;
+    return primera ? Math.min(7, Math.max(1, Math.floor(primera / 12) - 1)) : octavaDe(inicial.instrumento);
   });
   const [escuchando, setEscuchando] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -347,7 +347,13 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
             class={SELECTOR}
             aria-label={bateria ? 'Kit' : 'Instrumento'}
             value={bateria ? borrador.kit : borrador.instrumento}
-            onChange={e => cambiar(bateria ? { kit: leerKit(e.currentTarget.value) } : { instrumento: leerInstrumento(e.currentTarget.value) })}
+            onChange={e => {
+              if (bateria) return cambiar({ kit: leerKit(e.currentTarget.value) });
+              const instrumento = leerInstrumento(e.currentTarget.value);
+              // Sin notas todavía, la cuadrícula va a la octava del instrumento.
+              if (!secuencia.casillas.length) setOctava(octavaDe(instrumento));
+              cambiar({ instrumento });
+            }}
           >
             {(bateria ? KITS : INSTRUMENTOS).map(o => (
               <option key={o.id} value={o.id}>{o.nombre}</option>
