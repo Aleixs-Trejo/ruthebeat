@@ -143,7 +143,7 @@ export const importar = (proyecto: Proyecto, generadas: { id: string; audio: Blo
   });
 
 // Solo escribe lo que cambió: el resto pudo modificarse en otra pestaña. false: el proyecto ya no existe.
-export const cambiarDatos = (id: string, cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' | 'swing' | 'volumen' | 'compas'>>) =>
+export const cambiarDatos = (id: string, cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' | 'swing' | 'volumen' | 'compas' | 'partes'>>) =>
   cambiar(id, proyecto => ({ ...proyecto, ...cambio }));
 
 export const cambiarDatosDePista = (id: string, idPista: string, cambio: Partial<Pista>) =>

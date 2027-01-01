@@ -26,7 +26,7 @@ export const rutaEstudio = (id?: string) => `${import.meta.env.BASE_URL}studio/$
 export const $proyectos = atom<Proyecto[] | null>(null);
 export const $proyecto = atom<Proyecto | null>(null);
 export const $ondas = atom<Record<string, number[]>>({});
-// tope: las pistas sumadas pasaban del máximo y la mezcla se bajó sola.
+// tope: las pistas sumadas pasaban del máximo y actuó el limitador.
 export const $mezcla = atom<{ buffer: AudioBuffer; onda: number[]; tope: boolean } | null>(null);
 export const $posicion = atom(0);
 export const $sonando = atom(false);
@@ -152,9 +152,9 @@ const guardarCambio = (nuevo: Proyecto, hacer: () => Promise<boolean>, remezclar
   });
 };
 
-export const cambiarProyecto = (cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' | 'swing' | 'volumen' | 'compas'>>) => {
+export const cambiarProyecto = (cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' | 'swing' | 'volumen' | 'compas' | 'partes'>>) => {
   const actual = $proyecto.get()!;
-  // El nombre, el BPM, el swing y el compás no cambian lo que ya está generado.
+  // El nombre, el BPM, el swing, el compás y las partes no cambian lo que ya está generado.
   return guardarCambio({ ...actual, ...cambio }, () => cambiarDatos(actual.id, cambio), cambio.volumen !== undefined);
 };
 

@@ -3,6 +3,7 @@ import type { Mapa } from './compas';
 import type { EstadoEfectos } from './efectos';
 import type { IdInstrumento } from './instrumentos';
 import type { Nota } from './notas';
+import type { Parte } from './secciones';
 import type { Secuencia } from './secuencia';
 
 export const PISTAS_MAXIMAS = 8;
@@ -40,6 +41,7 @@ export interface Proyecto {
   volumen?: number;
   // Sin él, todo en 4/4.
   compas?: Mapa;
+  partes?: Parte[];
   pistas: Pista[];
 }
 
@@ -75,6 +77,20 @@ export const fundir = (canales: Float32Array[], frecuencia: number, entrada: num
   });
 };
 
+// Limitador: solo baja el volumen alrededor de los picos que pasan del máximo; el resto queda igual.
+export const limitar = (canales: Float32Array[], frecuencia: number) => {
+  const largo = canales[0]!.length;
+  const ganancia = new Float32Array(largo).fill(1);
+  for (const canal of canales) for (let i = 0; i < largo; i++) if (Math.abs(canal[i]!) * ganancia[i]! > 1) ganancia[i] = 1 / Math.abs(canal[i]!);
+  // Rampas: baja en 5 ms antes del pico (sin chasquido) y se recupera en 100 ms.
+  const baja = 1 / (frecuencia * 0.005);
+  const sube = 1 / (frecuencia * 0.1);
+  for (let i = largo - 2; i >= 0; i--) ganancia[i] = Math.min(ganancia[i]!, ganancia[i + 1]! + baja);
+  for (let i = 1; i < largo; i++) ganancia[i] = Math.min(ganancia[i]!, ganancia[i - 1]! + sube);
+  for (const canal of canales) for (let i = 0; i < largo; i++) canal[i]! *= ganancia[i]!;
+  return canales;
+};
+
 export const audibles = <T extends Pick<Pista, 'silenciada' | 'sola'>>(pistas: T[]) => {
   const haySolas = pistas.some(p => p.sola && !p.silenciada);
   return pistas.filter(p => !p.silenciada && (!haySolas || p.sola));
@@ -94,7 +110,7 @@ export const mezclarPistas = (pistas: { canales: Float32Array[]; volumen: number
       for (let n = Math.max(0, desfase); n < canal.length + desfase; n++) salida[n]! += canal[n - desfase]! * ganancia;
     });
   });
-  return normalizar(mezcla);
+  return limitar(mezcla, frecuencia);
 };
 
 export const alinear = (canales: Float32Array[], adelanto: number) => canales.map(c => c.slice(adelanto));

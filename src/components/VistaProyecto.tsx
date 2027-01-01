@@ -194,7 +194,7 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
       {mezcla && (
         <div class="flex flex-col gap-1">
           <AlSoltar etiqueta="General" valor={proyecto.volumen ?? 100} minimo={0} maximo={100} paso={1} unidad="%" alAplicar={volumen => cambiarProyecto({ volumen })} />
-          {mezcla.tope && <p class="text-xs text-ambar">Las pistas juntas pasaban del máximo: la mezcla se bajó sola.</p>}
+          {mezcla.tope && <p class="text-xs text-ambar">Las pistas juntas pasan del máximo: el limitador baja solo los picos.</p>}
         </div>
       )}
 

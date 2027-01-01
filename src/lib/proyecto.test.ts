@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { alinear, audibles, fundir, mezclarPistas, nuevoProyecto, recortarEnSitio, unirGeneradas, type Pista, moverEnLista } from './proyecto';
+import { alinear, audibles, fundir, mezclarPistas, nuevoProyecto, recortarEnSitio, unirGeneradas, type Pista, moverEnLista, limitar } from './proyecto';
 
 const pista = (cambio: Partial<Pista>): Pista => ({ id: 'a', nombre: 'a', origen: 'teclado', volumen: 100, silenciada: false, sola: false, desfase: 0, ...cambio });
 const onda = (...m: number[]) => Float32Array.from(m);
@@ -33,9 +33,9 @@ test('el desfase atrasa o recorta el inicio', () => {
   expect(una(-1000)).toEqual([0]);
 });
 
-test('solo normaliza si se pasa de 1', () => {
+test('la mezcla que pasa de 1 se limita', () => {
   const fuerte = { canales: [onda(1, 0.5)], volumen: 100, desfase: 0 };
-  expect([...mezclarPistas([fuerte, fuerte], 1000)![0]!]).toEqual([1, 0.5]);
+  expect([...mezclarPistas([fuerte, fuerte], 1000)![0]!].map(x => +x.toFixed(2))).toEqual([1, 0.51]);
 });
 
 test('alinear quita el retraso del inicio', () => {
@@ -80,4 +80,18 @@ test('mover una pista la cambia de lugar sin salirse', () => {
   expect(ids(moverEnLista(lista, 'b', 1))).toBe('acb');
   expect(moverEnLista(lista, 'a', -1)).toBe(lista);
   expect(moverEnLista(lista, 'x', 1)).toBe(lista);
+});
+
+test('el limitador baja solo los picos y deja el resto igual', () => {
+  const frecuencia = 1000;
+  const fuerte = new Float32Array(1000).fill(0.5);
+  fuerte[500] = 2;
+  const otro = new Float32Array(1000).fill(0.5);
+  const [a, b] = limitar([fuerte, otro], frecuencia) as [Float32Array, Float32Array];
+  expect(a[500]).toBeCloseTo(1);
+  // Los dos canales bajan a la vez para no mover el paneo.
+  expect(b[500]).toBeCloseTo(0.25);
+  expect(a[0]).toBe(0.5);
+  expect(a[999]).toBe(0.5);
+  expect(a.every(x => Math.abs(x) <= 1)).toBe(true);
 });

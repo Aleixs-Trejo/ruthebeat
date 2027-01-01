@@ -3,7 +3,8 @@ import { Repeat } from 'lucide-preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { tira, tramoDe, unidades } from '../lib/cancion';
 import { audibles, type Pista, type Proyecto } from '../lib/proyecto';
-import { $seccion, buscar, canalesDePista, fijarSeccion } from '../stores/estudio';
+import { LARGO_NOMBRE, ponerParte, quitarParte } from '../lib/secciones';
+import { $seccion, buscar, cambiarProyecto, canalesDePista, fijarSeccion } from '../stores/estudio';
 import { BOTON } from './estilos';
 
 // En píxeles: un compás de 4/4 (o un segundo), cada pico y la columna fija de nombres.
@@ -58,6 +59,13 @@ export const VistaCancion = ({ proyecto, cabeza, alAbrir }: Props) => {
   // Compases que se están marcando; se aplican al soltar para no reiniciar el sonido a cada paso.
   const [marca, setMarca] = useState<[number, number] | null>(null);
   const tramo = marca ? tramoDe(barras, ...marca) : seccion;
+  // Las partes con nombre van por compás: sin BPM no hay compases.
+  const partes = proyecto.bpm ? (proyecto.partes ?? []).filter(p => p.desde < total) : [];
+  const desde = seccion ? barraEn(seccion.inicio) : 0;
+  const hasta = seccion ? barraEn(seccion.fin - 0.01) : 0;
+  const tramoParte = (p: { desde: number; hasta: number }) => tramoDe(barras, p.desde, Math.min(total - 1, p.hasta));
+  const marcada = seccion ? partes.find(p => p.desde === desde && Math.min(total - 1, p.hasta) === hasta) : undefined;
+  const [nombre, setNombre] = useState('');
   const barraDe = (e: PointerEvent) => barraEn((e.clientX - (e.currentTarget as Element).getBoundingClientRect().left) / porSegundo);
   const soltar = () => {
     arrastrando.current = false;
@@ -85,9 +93,60 @@ export const VistaCancion = ({ proyecto, cabeza, alAbrir }: Props) => {
         </button>
         <span>{modo && !seccion ? 'Arrastra sobre la regla para marcar el tramo.' : seccion ? 'Se repite el tramo marcado.' : ''}</span>
         {!modo && !seccion && <span class="hidden sm:inline">Ctrl + arrastrar sobre la regla para repetir un tramo.</span>}
+        {seccion && proyecto.bpm && !marcada && (
+          <form
+            class="flex items-center gap-2"
+            onSubmit={e => {
+              e.preventDefault();
+              if (!nombre.trim()) return;
+              cambiarProyecto({ partes: ponerParte(proyecto.partes ?? [], { desde, hasta, nombre }) });
+              setNombre('');
+            }}
+          >
+            <input
+              value={nombre}
+              onInput={e => setNombre(e.currentTarget.value)}
+              maxLength={LARGO_NOMBRE}
+              aria-label="Nombre de la sección"
+              placeholder="Intro, Verso, Coro"
+              class="w-36 rounded-md border border-black bg-panel px-2 py-2 text-sm text-white"
+            />
+            <button type="submit" class={`${BOTON} bg-turquesa text-fondo`} disabled={!nombre.trim()}>
+              Nombrar
+            </button>
+          </form>
+        )}
+        {marcada && (
+          <button type="button" class={`${BOTON} bg-panel text-white`} onClick={() => cambiarProyecto({ partes: quitarParte(proyecto.partes ?? [], marcada.desde) })}>
+            Quitar «{marcada.nombre}»
+          </button>
+        )}
       </div>
       <div ref={marco} class="overflow-x-auto pb-2" role="group" aria-label="Canción">
         <div class="relative flex w-max flex-col gap-1">
+          {partes.length > 0 && (
+            <div class="flex">
+              <span class="sticky left-0 z-20 w-20 shrink-0 bg-fondo" />
+              <div class="relative h-7" style={{ width: `${largo}px` }}>
+                {partes.map(p => {
+                  const t = tramoParte(p);
+                  return (
+                    <button
+                      key={p.desde}
+                      type="button"
+                      class={`absolute inset-y-0 cursor-pointer truncate rounded-md border border-black px-1 text-xs font-bold ${marcada === p ? 'bg-ambar text-fondo' : 'bg-azul text-fondo'}`}
+                      style={{ left: `${t.inicio * porSegundo}px`, width: `${(t.fin - t.inicio) * porSegundo}px` }}
+                      aria-pressed={marcada === p}
+                      title={`Repetir ${p.nombre}`}
+                      onClick={() => fijarSeccion(marcada === p ? null : t)}
+                    >
+                      {p.nombre}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div class="flex">
             <span class="sticky left-0 z-20 w-20 shrink-0 bg-fondo" />
             <div

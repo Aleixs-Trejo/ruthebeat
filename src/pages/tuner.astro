@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+import BotonVolver from '../components/BotonVolver.astro';
+import { Afinador } from '../components/Afinador';
+---
+
+<Layout titulo="Afinador en línea | Are U Beat?" descripcion="Afina tu guitarra, bajo u otro instrumento con el micrófono, gratis y sin crear una cuenta.">
+  <main class="mx-auto flex w-full max-w-md flex-col gap-4 p-3">
+    <div class="flex items-center gap-3">
+      <BotonVolver />
+      <h1 class="text-2xl font-bold">Afinador</h1>
+    </div>
+    <Afinador client:load />
+  </main>
+</Layout>
