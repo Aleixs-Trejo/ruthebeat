@@ -44,6 +44,12 @@ export const canalesDePista = (id: string) => {
   return buffer && { canales: canalesDe(buffer), frecuencia: buffer.sampleRate };
 };
 
+// La mezcla sin una pista, para tocarla encima.
+export const fondoSin = (id: string) => {
+  const proyecto = $proyecto.get()!;
+  return mezclaDe({ ...proyecto, pistas: proyecto.pistas.map(p => (p.id === id ? { ...p, silenciada: true, sola: false } : p)) }, buffers, true);
+};
+
 export const posicionActual = () => {
   const seccion = $seccion.get();
   const segundo = Math.max(partida, ahora() - ancla);
