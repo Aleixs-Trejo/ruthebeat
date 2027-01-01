@@ -14,7 +14,7 @@ const pieza = (id: IdPieza) => PIEZAS.find(p => p.id === id)!;
 
 // Lo que convierte un elemento en una pieza tocable.
 const crearZona = (teclas: Teclas) => (id: IdPieza) => ({
-  role: 'button',
+  role: 'button' as const,
   tabIndex: 0,
   'aria-label': `${pieza(id).nombre} (tecla ${etiquetaTecla(teclas[id])})`,
   class: 'cursor-pointer',

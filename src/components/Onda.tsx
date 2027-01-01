@@ -17,7 +17,7 @@ interface Props {
 const BORDE = 'absolute inset-y-0 flex w-2.5 cursor-ew-resize items-center justify-center bg-ambar after:h-1/3 after:w-0.5 after:bg-fondo';
 
 export const Onda = ({ onda, duracion, tramo, marca, etiqueta, paso = 0.5, alBorde, alMarca }: Props) => {
-  const arrastre = useRef<'inicio' | 'fin' | 'posicion'>();
+  const arrastre = useRef<'inicio' | 'fin' | 'posicion'>(undefined);
   const ancho = onda.length;
   const x = (segundos: number) => (segundos / duracion) * ancho;
   const porcentaje = (segundos: number) => `${(segundos / duracion) * 100}%`;

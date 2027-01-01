@@ -115,3 +115,12 @@ export const unirGeneradas = (guardadas: Pista[], generadas: { pista: Pista; nue
   }
   return { lista, escritas };
 };
+
+// Cambia un elemento de lugar con su vecino; devuelve la misma lista si no hay a dónde.
+export const moverEnLista = <T extends { id: string }>(lista: T[], id: string, paso: -1 | 1) => {
+  const i = lista.findIndex(x => x.id === id);
+  if (i < 0 || !lista[i + paso]) return lista;
+  const nueva = [...lista];
+  [nueva[i], nueva[i + paso]] = [nueva[i + paso]!, nueva[i]!];
+  return nueva;
+};

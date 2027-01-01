@@ -11,7 +11,7 @@ import { INSTRUMENTO_INICIAL } from '../lib/instrumentos';
 import { limpiarMapa, type Mapa } from '../lib/compas';
 import { duracionDe, notasDe, reacomodar, secuenciaVacia } from '../lib/secuencia';
 import { fundir, nuevoProyecto, PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
-import { borrar, cambiarDatos, cambiarDatosDePista, guardar, guardarConAudio, guardarPista, listar, obtener, quitarPista, reemplazarPista } from '../repositories/proyectos';
+import { borrar, cambiarDatos, cambiarDatosDePista, guardar, guardarConAudio, guardarPista, listar, obtener, quitarPista, reemplazarPista, duplicarPista as copiarPista, moverPista as cambiarOrden } from '../repositories/proyectos';
 import { generar } from '../audio/render';
 import { confirmar } from './confirmacion';
 import { avisar } from './toast';
@@ -166,6 +166,22 @@ export const regenerarPista = async (id: string, cambio: Pick<Pista, 'ajuste' | 
   }, 'No se pudo generar el audio. La pista quedó como estaba.');
   $ocupado.set(false);
 };
+
+export const duplicarPista = (id: string) =>
+  intentar(async () => {
+    const proyecto = $proyecto.get()!;
+    if (proyecto.pistas.length >= PISTAS_MAXIMAS) return avisar(`El proyecto admite ${PISTAS_MAXIMAS} pistas.`);
+    detener();
+    if (!(await copiarPista(proyecto.id, id, crypto.randomUUID()))) avisar('No se pudo duplicar la pista.');
+    await refrescar((await obtener(proyecto.id))!);
+  });
+
+export const moverPista = (id: string, paso: -1 | 1) =>
+  intentar(async () => {
+    const proyecto = $proyecto.get()!;
+    await cambiarOrden(proyecto.id, id, paso);
+    await refrescar((await obtener(proyecto.id))!);
+  });
 
 export const borrarPista = (id: string) =>
   intentar(async () => {

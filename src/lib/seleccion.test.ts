@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { PIEZAS, type IdPieza } from './bateria';
-import { alargar, alternar, dividir, fijarCompases, secuenciaVacia, type Secuencia } from './secuencia';
-import { abarcar, conFuerza, copiar, enRecuadro, filaDe, frenar, pegar, quitar, todo } from './seleccion';
+import { alargar, alternar, dividir, fijarCompases, notasDe, secuenciaVacia, type Secuencia } from './secuencia';
+import { abarcar, conGolpe, copiar, enRecuadro, filaDe, frenar, pegar, quitar, todo } from './seleccion';
 
 const poner = (s: Secuencia, ...c: { paso: number; pieza?: IdPieza; midi?: number; fuerza?: number }[]) => c.reduce(alternar<Secuencia>, s);
 const caja = filaDe({ pieza: 'caja' });
@@ -98,8 +98,21 @@ test('agregar un compás conserva las mismas notas, así sigue la selección', (
 });
 
 test('la fuerza se cambia en las notas elegidas y normal no guarda nada', () => {
-  const fuerte = conFuerza(base, base.casillas, 0.5);
+  const fuerte = conGolpe(base, base.casillas, { fuerza: 0.5 });
   expect(fuerte.notas.map(c => c.fuerza)).toEqual([0.5]);
   expect(fuerte.secuencia.casillas).toEqual(fuerte.notas);
-  expect(conFuerza(fuerte.secuencia, fuerte.notas, 1).notas[0]).not.toHaveProperty('fuerza');
+  expect(conGolpe(fuerte.secuencia, fuerte.notas, { fuerza: 1 }).notas[0]).not.toHaveProperty('fuerza');
+});
+
+test('el flame suena como un golpe suave justo antes, y viaja al copiar', () => {
+  const f = conGolpe(base, base.casillas, { flame: true }).secuencia;
+  const [previo, golpe] = notasDe(f, 'bateria', 120);
+  expect([golpe!.inicio - previo!.inicio, previo!.fuerza! < golpe!.fuerza!]).toEqual([expect.closeTo(0.03), true]);
+  expect(pegar(f, copiar(f.casillas, r), 12, caja, 'bateria').pegadas[0]!.flame).toBe(true);
+});
+
+test('un flame en el primer tiempo atrasa el golpe principal', () => {
+  const s = conGolpe(poner(secuenciaVacia(), { paso: 0, pieza: 'caja' }), [], {}).secuencia;
+  const f = conGolpe(s, s.casillas, { flame: true }).secuencia;
+  expect(notasDe(f, 'bateria', 120).map(n => n.inicio)).toEqual([0, 0.03]);
 });

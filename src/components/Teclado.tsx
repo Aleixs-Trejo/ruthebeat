@@ -48,8 +48,8 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
       if (e.repeat) return;
       const accion = interpretarTecla(e.key);
       if (!accion) return;
-      if ('octava' in accion) return cambiarOctava(accion.octava);
-      const midi = midiDe(accion.nota, $octava.get());
+      if ('octava' in accion) return cambiarOctava(accion.octava!);
+      const midi = midiDe(accion.nota!, $octava.get());
       if (esDelPiano(midi)) pulsar(e.code, midi);
     };
     const alSoltar = (e: KeyboardEvent) => {

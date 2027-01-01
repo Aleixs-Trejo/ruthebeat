@@ -192,7 +192,7 @@ export const detectarBpm = async (ubicar = false) => {
   try {
     // Se carga solo al usarse.
     const { guess } = await import('web-audio-beat-detector');
-    const { tempo, bpm, offset } = await guess(pista.buffer, inicio, fin - inicio);
+    const { tempo, bpm, offset } = (await guess(pista.buffer, inicio, fin - inicio)) as { bpm: number; offset: number; tempo?: number };
     // Mientras se analizaba se cambió la canción o se escribió el BPM a mano.
     if ($pista.get() !== pista || $bpm.get() !== escrito) return;
     const detectado = limitarBpm(tempo ?? bpm)!;

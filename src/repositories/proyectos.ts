@@ -1,5 +1,5 @@
 import { actualizar } from '../lib/secuencia';
-import { PISTAS_MAXIMAS, unirGeneradas, type Pista, type Proyecto } from '../lib/proyecto';
+import { moverEnLista, PISTAS_MAXIMAS, unirGeneradas, type Pista, type Proyecto } from '../lib/proyecto';
 
 // Convierte lo guardado por versiones anteriores.
 const alDia = (p: Proyecto): Proyecto => ({ ...p, pistas: p.pistas.map(x => (x.secuencia ? { ...x, secuencia: actualizar(x.secuencia) } : x)) });
@@ -92,6 +92,21 @@ export const reemplazarPista = (idProyecto: string, pista: Pista, audio: Blob) =
     audios.put(audio, pista.id);
     return { ...proyecto, pistas: proyecto.pistas.map(p => (p.id === pista.id ? pista : p)) };
   });
+
+// La copia va justo debajo, con su propio audio. false: la pista no existe o el proyecto está lleno.
+export const duplicarPista = (idProyecto: string, idPista: string, idNueva: string) =>
+  cambiar(idProyecto, (proyecto, audios) => {
+    const i = proyecto.pistas.findIndex(p => p.id === idPista);
+    if (i < 0 || proyecto.pistas.length >= PISTAS_MAXIMAS) return null;
+    const pedido = audios.get(idPista);
+    pedido.onsuccess = () => pedido.result && audios.put(pedido.result, idNueva);
+    const original = proyecto.pistas[i]!;
+    const copia = { ...original, id: idNueva, nombre: `${original.nombre} (copia)`.slice(0, 40) };
+    return { ...proyecto, pistas: proyecto.pistas.toSpliced(i + 1, 0, copia) };
+  });
+
+export const moverPista = (idProyecto: string, idPista: string, paso: -1 | 1) =>
+  cambiar(idProyecto, proyecto => ({ ...proyecto, pistas: moverEnLista(proyecto.pistas, idPista, paso) }));
 
 export const quitarPista = (idProyecto: string, idPista: string) =>
   cambiar(idProyecto, (proyecto, audios) => {

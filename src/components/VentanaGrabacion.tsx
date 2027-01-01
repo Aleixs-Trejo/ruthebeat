@@ -45,7 +45,7 @@ const Contenido = ({ toma }: { toma: Audio }) => {
   const [estado, setEstado] = useState<'pendiente' | 'guardando' | 'guardado'>('pendiente');
   const [sonando, setSonando] = useState(false);
   const [posicion, setPosicion] = useState(0);
-  const reproduccion = useRef<ReturnType<typeof escuchar>>();
+  const reproduccion = useRef<ReturnType<typeof escuchar>>(undefined);
   // La línea nunca queda fuera del tramo elegido.
   const cabeza = Math.min(fin, Math.max(inicio, posicion));
   const panel = useRef<HTMLDialogElement>(null);

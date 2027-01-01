@@ -11,7 +11,7 @@ export const INSTRUMENTOS = [
 
 export type IdInstrumento = (typeof INSTRUMENTOS)[number]['id'];
 
-export const INSTRUMENTO_INICIAL: IdInstrumento = 'piano-electrico';
+export const INSTRUMENTO_INICIAL = 'piano-electrico' satisfies IdInstrumento;
 export const CLAVE_INSTRUMENTO = 'ruthebeat:instrumento';
 
 export const leerInstrumento = (guardado: string | null): IdInstrumento =>

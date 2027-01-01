@@ -16,7 +16,7 @@ const crearCadena = () => {
   const entrada = new Tone.Gain();
   entrada.connect(mezcla);
   // Suena este mientras no se elija otro.
-  const instrumento: Instrumento = crearSintetizador(INSTRUMENTO_INICIAL).connect(entrada);
+  const instrumento = crearSintetizador(INSTRUMENTO_INICIAL).connect(entrada) as Instrumento;
   return { instrumento, entrada, mezcla, volumen, analizador };
 };
 

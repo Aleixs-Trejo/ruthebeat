@@ -193,8 +193,8 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
 
       {proyecto.pistas.length === 0 && <p class="text-center text-sm text-white/70">Agrega la primera pista.</p>}
       <ul class="flex flex-col gap-2">
-        {proyecto.pistas.map(pista => (
-          <FilaPista key={pista.id} pista={pista} onda={ondas[pista.id] ?? []} bpm={proyecto.bpm}
+        {proyecto.pistas.map((pista, i) => (
+          <FilaPista key={pista.id} primera={i === 0} ultima={i === proyecto.pistas.length - 1} pista={pista} onda={ondas[pista.id] ?? []} bpm={proyecto.bpm}
             ocupado={ocupado}
             alEditar={() => setEditando({ pista, nueva: false })}
           />

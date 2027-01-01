@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { alinear, audibles, fundir, mezclarPistas, nuevoProyecto, recortarEnSitio, unirGeneradas, type Pista } from './proyecto';
+import { alinear, audibles, fundir, mezclarPistas, nuevoProyecto, recortarEnSitio, unirGeneradas, type Pista, moverEnLista } from './proyecto';
 
 const pista = (cambio: Partial<Pista>): Pista => ({ id: 'a', nombre: 'a', origen: 'teclado', volumen: 100, silenciada: false, sola: false, desfase: 0, ...cambio });
 const onda = (...m: number[]) => Float32Array.from(m);
@@ -71,4 +71,13 @@ test('los fundidos suben desde cero y bajan hasta cero sin tocar el original', (
 
 test('el fundido de salida termina donde termina el sonido, no en la cola muda', () => {
   expect([...fundir([onda(1, 1, 1, 1, 0, 0)], 2, 0, 1)[0]!]).toEqual([1, 1, 0.5, 0, 0, 0]);
+});
+
+test('mover una pista la cambia de lugar sin salirse', () => {
+  const lista = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const ids = (l: { id: string }[]) => l.map(x => x.id).join('');
+  expect(ids(moverEnLista(lista, 'b', -1))).toBe('bac');
+  expect(ids(moverEnLista(lista, 'b', 1))).toBe('acb');
+  expect(moverEnLista(lista, 'a', -1)).toBe(lista);
+  expect(moverEnLista(lista, 'x', 1)).toBe(lista);
 });

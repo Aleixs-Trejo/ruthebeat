@@ -9,7 +9,7 @@ import { actualizar, COMPASES_MAXIMOS, type Secuencia } from './secuencia';
 export interface AudioGuardado {
   // La pista a la que pertenece.
   id: string;
-  datos: Uint8Array;
+  datos: Uint8Array<ArrayBuffer>;
   // Duración real: el MP3 añade silencio al principio y al final.
   segundos: number;
 }
@@ -119,6 +119,7 @@ const leerSecuencia = (s: any): Secuencia => {
         pieza: siHay(c.pieza, v => uno(v, piezas)),
         midi: siHay(c.midi, midi),
         fuerza: siHay(c.fuerza, v => numero(v, 0, 2)),
+        flame: siHay(c.flame, v => uno(v, [true] as const)),
       }),
     ),
   }) as Secuencia);

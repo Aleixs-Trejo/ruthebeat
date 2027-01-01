@@ -86,9 +86,9 @@ export const detenerCaptura = () => {
 };
 
 // Copiar minutos de audio en cada salto de la línea de tiempo trabaría el arrastre.
-const buffers = new WeakMap<Audio, AudioBuffer>();
+const buffers = new WeakMap<Pick<Audio, 'canales' | 'frecuencia'>, AudioBuffer>();
 
-const aBuffer = (audio: Audio) => {
+const aBuffer = (audio: Pick<Audio, 'canales' | 'frecuencia'>) => {
   let buffer = buffers.get(audio);
   if (!buffer) {
     buffer = Tone.getContext().createBuffer(audio.canales.length, audio.canales[0]!.length, audio.frecuencia);
@@ -99,7 +99,7 @@ const aBuffer = (audio: Audio) => {
 };
 
 // Devuelve cómo detenerlo y por qué segundo va.
-export const escuchar = (audio: Audio, desde: number, hasta: number, alTerminar: () => void) => {
+export const escuchar = (audio: Pick<Audio, 'canales' | 'frecuencia'>, desde: number, hasta: number, alTerminar: () => void) => {
   const contexto = Tone.getContext();
   const fuente = contexto.createBufferSource();
   fuente.buffer = aBuffer(audio);

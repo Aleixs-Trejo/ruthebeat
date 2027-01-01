@@ -17,7 +17,8 @@ import { detener, guardarSecuencia } from '../stores/estudio';
 import { avisar } from '../stores/toast';
 import { Cuadricula, type Fila } from './Cuadricula';
 import { BOTON, BOTON_ICONO, VENTANA } from './estilos';
-import { abarcar, conFuerza, copiar, enRecuadro, filaDe, pegar, quitar, todo, type Portapapeles, type Recuadro } from '../lib/seleccion';
+import { abarcar, conGolpe, copiar, enRecuadro, filaDe, pegar, quitar, todo, type Portapapeles, type Recuadro } from '../lib/seleccion';
+import { Atajos, ID_ATAJOS } from './Atajos';
 import { PanelEfectos } from './PanelEfectos';
 import { VentanaTramo } from './VentanaTramo';
 
@@ -67,6 +68,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
   const cabeza = useRef(marca);
   const [salto, setSalto] = useState(0);
   const [fuerza, setFuerza] = useState(1);
+  const [flame, setFlame] = useState(false);
   const [metronomo, setMetronomo] = useState(false);
   const [modo, setModo] = useState<Division | null>(null);
   const bateria = pista.origen === 'bateria';
@@ -251,11 +253,10 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     colocar(quitar(secuencia, seleccion), copiar(seleccion, recuadro), recuadro.pasoDesde + dPaso, recuadro.filaDesde + dFila);
   };
 
-  // La fuerza elegida vale para lo que se ponga y para lo ya seleccionado.
-  const elegirFuerza = (valor: number) => {
-    setFuerza(valor);
+  // La fuerza y el flame valen para lo que se ponga y para lo ya seleccionado.
+  const golpear = (cambio: Pick<Casilla, 'fuerza' | 'flame'>) => {
     if (!seleccion.length) return;
-    const hecho = conFuerza(secuencia, seleccion, valor);
+    const hecho = conGolpe(secuencia, seleccion, cambio);
     cambiar({ secuencia: hecho.secuencia });
     setElegido({ recuadro: elegido!.recuadro, notas: hecho.notas });
   };
@@ -276,7 +277,10 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     const otra = destino.closest('dialog') ?? dialogo.current;
     if (guardando || otra !== dialogo.current || destino.matches('input, select, textarea')) return;
     const tecla = e.key.toLowerCase();
-    if (e.code === 'Space') {
+    if (e.type === 'keydown' && e.key === '?') {
+      e.preventDefault();
+      document.getElementById(ID_ATAJOS)?.togglePopover();
+    } else if (e.code === 'Space') {
       e.preventDefault();
       if (!e.repeat && e.type === 'keydown') alternarEscucha();
     } else if (e.type === 'keydown' && (e.ctrlKey || e.metaKey) && (tecla === 'z' || tecla === 'y')) {
@@ -317,6 +321,8 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
         // Escape dentro del panel de efectos cierra solo el panel.
         if (e.key !== 'Escape' || (e.target as Element).closest('dialog') !== dialogo.current) return;
         e.preventDefault();
+        const ayuda = document.getElementById(ID_ATAJOS)!;
+        if (ayuda.matches(':popover-open')) return ayuda.hidePopover();
         salir();
       }}
       // El navegador puede cerrarlo sin preguntar (Atrás en Android): se reabre y se pregunta.
@@ -348,12 +354,27 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
             ))}
           </select>
           {bateria && (
-            <div role="group" aria-label="Fuerza de los golpes" class="flex gap-1">
+            <div role="group" aria-label="Fuerza de los golpes" class="flex flex-wrap gap-1">
               {FUERZAS.map(f => (
-                <button key={f.valor} type="button" class={`${BOTON} ${fuerza === f.valor ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`} aria-pressed={fuerza === f.valor} onClick={() => elegirFuerza(f.valor)}>
+                <button key={f.valor} type="button" class={`${BOTON} ${fuerza === f.valor ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`} aria-pressed={fuerza === f.valor} onClick={() => {
+                  setFuerza(f.valor);
+                  golpear({ fuerza: f.valor });
+                }}>
                   {f.nombre}
                 </button>
               ))}
+              <button
+                type="button"
+                class={`${BOTON} ${flame ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
+                aria-pressed={flame}
+                title="Un golpe suave justo antes"
+                onClick={() => {
+                  setFlame(!flame);
+                  golpear({ flame: !flame });
+                }}
+              >
+                Flame
+              </button>
             </div>
           )}
           <PanelEfectos efectos={borrador.efectos} alCambiar={(efectos: EstadoEfectos) => cambiar({ efectos })} />
@@ -478,6 +499,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
           alBuscar={buscar}
           filas={filasDe(bateria, octava)}
           fuerza={fuerza}
+          flame={flame}
           alCambiar={(nueva, sigue) => cambiar({ secuencia: nueva }, sigue)}
           alPoner={fila => {
             // Con el bucle sonando no hace falta la muestra suelta.
@@ -506,6 +528,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
             >
               <Metronome aria-hidden="true" size={18} />
             </button>
+            <Atajos />
             <button type="button" class={flecha} aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!historial.pasado.length} onClick={() => recorrer(deshacer)}>
               <Undo2 aria-hidden="true" size={18} />
             </button>

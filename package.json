@@ -10,7 +10,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "bun test"
+    "test": "bun test",
+    "check": "tsc --noEmit"
   },
   "dependencies": {
     "@astrojs/preact": "~6.0.5",
@@ -24,5 +25,9 @@
     "tailwindcss": "^4.3.5",
     "tone": "^15.1.22",
     "web-audio-beat-detector": "^8.2.39"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^5"
   }
 }

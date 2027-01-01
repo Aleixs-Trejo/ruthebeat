@@ -1,9 +1,9 @@
-import { Drum, FileMusic, Pencil, Piano, Trash } from 'lucide-preact';
+import { ChevronDown, ChevronUp, Copy, Drum, FileMusic, Pencil, Piano, Trash } from 'lucide-preact';
 import { KITS, leerKit } from '../lib/bateria';
 import { INSTRUMENTOS, leerInstrumento } from '../lib/instrumentos';
 import { AJUSTES } from '../lib/notas';
 import type { Pista } from '../lib/proyecto';
-import { borrarPista, cambiarPista, regenerarPista } from '../stores/estudio';
+import { borrarPista, cambiarPista, duplicarPista, moverPista, regenerarPista } from '../stores/estudio';
 import { confirmar } from '../stores/confirmacion';
 import { AlSoltar } from './AlSoltar';
 import { BOTON, BOTON_ICONO } from './estilos';
@@ -18,9 +18,11 @@ interface Props {
   bpm: number | null;
   ocupado: boolean;
   alEditar: () => void;
+  primera: boolean;
+  ultima: boolean;
 }
 
-export const FilaPista = ({ pista, onda, bpm, ocupado, alEditar }: Props) => {
+export const FilaPista = ({ pista, onda, bpm, ocupado, alEditar, primera, ultima }: Props) => {
   const Icono = ICONOS[pista.origen];
   const interruptor = (activo: boolean, color: string) => `${BOTON_ICONO} font-bold ${activo ? `${color} text-fondo` : 'bg-fondo text-white'}`;
 
@@ -54,6 +56,17 @@ export const FilaPista = ({ pista, onda, bpm, ocupado, alEditar }: Props) => {
             <rect key={i} x={i + 0.15} width="0.7" y={20 - Math.max(0.5, pico * 19)} height={Math.max(1, pico * 38)} class="fill-turquesa" />
           ))}
         </svg>
+        <div class="flex justify-end gap-1">
+          {[
+            { nombre: 'Subir', Icono: ChevronUp, falta: primera, hacer: () => moverPista(pista.id, -1) },
+            { nombre: 'Bajar', Icono: ChevronDown, falta: ultima, hacer: () => moverPista(pista.id, 1) },
+            { nombre: 'Duplicar', Icono: Copy, falta: ocupado, hacer: () => duplicarPista(pista.id) },
+          ].map(a => (
+            <button key={a.nombre} type="button" class={`${BOTON_ICONO} bg-fondo text-white`} aria-label={`${a.nombre} ${pista.nombre}`} title={a.nombre} disabled={a.falta} onClick={() => void a.hacer()}>
+              <a.Icono aria-hidden="true" size={18} />
+            </button>
+          ))}
+        </div>
       </div>
       {/* Se aplica al soltar: volver a mezclar en cada paso trabaría el arrastre. */}
       <div>

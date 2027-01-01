@@ -114,8 +114,8 @@ const aplicarVolumen = (valor: number) => {
 };
 
 // El que de verdad está sonando: a él se vuelve si una descarga falla.
-let sonando = INSTRUMENTO_INICIAL;
-let elegido = INSTRUMENTO_INICIAL;
+let sonando: IdInstrumento = INSTRUMENTO_INICIAL;
+let elegido: IdInstrumento = INSTRUMENTO_INICIAL;
 
 export const cambiarInstrumento = async (valor: string) => {
   const id = leerInstrumento(valor);

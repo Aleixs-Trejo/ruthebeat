@@ -22,6 +22,7 @@ export interface Casilla {
   midi?: number;
   // Solo golpes de batería.
   fuerza?: number;
+  flame?: boolean;
 }
 
 export interface Secuencia {
@@ -203,6 +204,9 @@ export const conSwing = (casilla: number, swing: number) => {
   return (tiempo + (resto < 0.5 ? resto * 2 * mitad : mitad + (resto - 0.5) * 2 * (1 - mitad))) * 4;
 };
 
+// Cuánto antes suena el golpe suave del flame, y con qué parte de la fuerza.
+const FLAME = { antes: 0.03, fuerza: 0.4 };
+
 export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number, swing = 0) => {
   const parte = duracionDeParte(bpm);
   // El swing solo mueve los tiempos en semicorcheas.
@@ -218,9 +222,15 @@ export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number
   return s.casillas
     .filter(sirve)
     .sort((a, b) => a.paso - b.paso)
-    .map((c): Nota => {
+    .flatMap((c): Nota | Nota[] => {
       const inicio = sonarEn(c.paso);
-      if (origen === 'bateria') return { inicio: inicio * parte, duracion: 0, pieza: c.pieza, fuerza: FUERZAS.some(f => f.valor === c.fuerza) ? c.fuerza : 1 };
+      if (origen === 'bateria') {
+        const golpe = { inicio: inicio * parte, duracion: 0, pieza: c.pieza, fuerza: FUERZAS.some(f => f.valor === c.fuerza) ? c.fuerza! : 1 };
+        if (!c.flame) return golpe;
+        // En el primer tiempo no hay sitio antes: ahí se atrasa el principal.
+        const previo = Math.max(0, golpe.inicio - FLAME.antes);
+        return [{ ...golpe, inicio: previo, fuerza: golpe.fuerza * FLAME.fuerza }, { ...golpe, inicio: Math.max(golpe.inicio, previo + FLAME.antes) }];
+      }
       const fin = sonarEn(c.paso + Math.max(1, Math.min(c.largo, partesDe(s) - c.paso)));
       return { inicio: inicio * parte, duracion: (fin - inicio) * parte, midi: c.midi };
     });
