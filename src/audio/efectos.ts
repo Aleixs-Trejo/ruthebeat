@@ -100,4 +100,109 @@ const reverb = (): Efecto => {
   };
 };
 
-export const FABRICAS_EFECTOS: Record<IdEfecto, () => Efecto> = { distorsion, chorus, eco, reverb };
+// Lo tratado reemplaza a lo limpio según la mezcla.
+const cruce = (...nodos: Tone.ToneAudioNode[]) => {
+  const entrada = new Tone.Gain();
+  const salida = new Tone.CrossFade();
+  entrada.connect(salida.a);
+  entrada.chain(...nodos);
+  nodos.at(-1)!.connect(salida.b);
+  return { entrada, salida };
+};
+
+const compresor = (): Efecto => {
+  const nodo = new Tone.Compressor({ attack: 0.005, release: 0.15 });
+  const ganancia = new Tone.Gain();
+  nodo.connect(ganancia);
+  return {
+    entrada: nodo,
+    salida: ganancia,
+    aplicar: valores => {
+      const [umbral, relacion, extra] = reales('compresor', valores) as [number, number, number];
+      nodo.threshold.value = umbral;
+      nodo.ratio.value = relacion;
+      ganancia.gain.value = Tone.dbToGain(extra);
+    },
+  };
+};
+
+const wah = (): Efecto => {
+  const nodo = new Tone.AutoWah({ baseFrequency: 150, Q: 2, wet: 1 });
+  const { entrada, salida } = cruce(nodo);
+  return {
+    entrada,
+    salida,
+    aplicar: valores => {
+      const [sensibilidad, rango, mezcla] = reales('wah', valores) as [number, number, number];
+      nodo.sensitivity = sensibilidad;
+      nodo.octaves = rango;
+      salida.fade.value = mezcla / 100;
+    },
+  };
+};
+
+// Escalones en la onda: el BitCrusher de Tone usa AudioWorklet, que no funciona sin HTTPS.
+const bitcrusher = (): Efecto => {
+  const escalones = new Tone.WaveShaper(x => x, 4096);
+  const tono = new Tone.Filter({ type: 'lowpass' });
+  const { entrada, salida } = cruce(escalones, tono);
+  return {
+    entrada,
+    salida,
+    aplicar: valores => {
+      const [bits, frecuencia, mezcla] = reales('bitcrusher', valores) as [number, number, number];
+      const niveles = 2 ** (Math.round(bits) - 1);
+      escalones.setMap(x => Math.round(x * niveles) / niveles);
+      tono.frequency.value = frecuencia;
+      salida.fade.value = mezcla / 100;
+    },
+  };
+};
+
+// Tres filtros en serie: en 0 dB no tocan el sonido (el EQ3 de Tone lo bajaba a la mitad).
+const ecualizador = (): Efecto => {
+  const graves = new Tone.Filter({ type: 'lowshelf', frequency: 200 });
+  const medios = new Tone.Filter({ type: 'peaking', frequency: 1000, Q: 0.8 });
+  const agudos = new Tone.Filter({ type: 'highshelf', frequency: 4000 });
+  graves.chain(medios, agudos);
+  return {
+    entrada: graves,
+    salida: agudos,
+    aplicar: valores => {
+      const [bajo, medio, alto] = reales('ecualizador', valores) as [number, number, number];
+      graves.gain.value = bajo;
+      medios.gain.value = medio;
+      agudos.gain.value = alto;
+    },
+  };
+};
+
+const phaser = (): Efecto => {
+  const nodo = new Tone.Phaser({ baseFrequency: 350 });
+  return {
+    entrada: nodo,
+    salida: nodo,
+    aplicar: valores => {
+      const [velocidad, profundidad, mezcla] = reales('phaser', valores) as [number, number, number];
+      nodo.frequency.value = velocidad;
+      nodo.octaves = profundidad;
+      nodo.wet.value = mezcla / 100;
+    },
+  };
+};
+
+const tremolo = (): Efecto => {
+  const nodo = new Tone.Tremolo({ spread: 0 }).start();
+  return {
+    entrada: nodo,
+    salida: nodo,
+    aplicar: valores => {
+      const [velocidad, profundidad, mezcla] = reales('tremolo', valores) as [number, number, number];
+      nodo.frequency.value = velocidad;
+      nodo.depth.value = profundidad / 100;
+      nodo.wet.value = mezcla / 100;
+    },
+  };
+};
+
+export const FABRICAS_EFECTOS: Record<IdEfecto, () => Efecto> = { compresor, wah, distorsion, bitcrusher, ecualizador, chorus, phaser, tremolo, eco, reverb };

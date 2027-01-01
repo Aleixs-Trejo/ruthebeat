@@ -18,7 +18,7 @@ const COLA = 4;
 const cadena = async (pista: Pista) => {
   const estado = pista.efectos ?? efectosIniciales();
   const salida = new Tone.Gain().toDestination();
-  const activos = EFECTOS.filter(({ id }) => estado[id].activo).map(({ id }) => {
+  const activos = EFECTOS.filter(({ id }) => estado[id]?.activo).map(({ id }) => {
     const efecto = FABRICAS_EFECTOS[id]();
     efecto.aplicar(estado[id].valores);
     return efecto;
@@ -91,7 +91,7 @@ const renderizarBateria = async (pista: Pista, notas: Nota[], segundos: number) 
 
   // Los efectos van una sola vez, sobre la mezcla.
   const estado = pista.efectos ?? efectosIniciales();
-  if (EFECTOS.some(({ id }) => estado[id].activo)) {
+  if (EFECTOS.some(({ id }) => estado[id]?.activo)) {
     const seca = Tone.getContext().createBuffer(2, mezcla[0]!.length, frecuencia);
     mezcla.forEach((canal, i) => seca.getChannelData(i).set(canal));
     mezcla = await fuera(async () => {

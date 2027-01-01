@@ -67,13 +67,21 @@ export const piezaPorTecla = (teclas: Teclas, codigo: string) => PIEZAS.find(p =
 export const cortaAbierto = (id: IdPieza) => id === 'hihat' || id === 'hihat-pedal';
 
 export interface Kit {
-  id: 'rock' | 'pop' | 'rock80' | 'electronico';
+  id: 'rock' | 'pop' | 'rock80' | 'electronico' | 'jazz' | 'lofi' | 'metal' | 'trap';
   nombre: string;
   // muestras: grabaciones; capa: además síntesis en bombo y toms; sintesis: todo generado.
   fuente: 'muestras' | 'capa' | 'sintesis';
   graves: number;
   agudos: number;
   reverb: { mezcla: number; segundos: number };
+  // Afinación: 1 es la de la muestra.
+  tono?: number;
+  // Frecuencia desde la que se recortan los agudos.
+  corte?: number;
+  // Saturación, de 0 a 1.
+  sucio?: number;
+  // Bombo sintetizado largo y grave, tipo 808.
+  bombo808?: true;
 }
 
 export const KITS: Kit[] = [
@@ -81,6 +89,10 @@ export const KITS: Kit[] = [
   { id: 'pop', nombre: 'Pop', fuente: 'muestras', graves: -2, agudos: 6, reverb: { mezcla: 0.08, segundos: 0.5 } },
   { id: 'rock80', nombre: "Rock 80's", fuente: 'capa', graves: 4, agudos: 4, reverb: { mezcla: 0.7, segundos: 2.2 } },
   { id: 'electronico', nombre: 'Electrónico', fuente: 'sintesis', graves: 2, agudos: 0, reverb: { mezcla: 0.12, segundos: 0.8 } },
+  { id: 'jazz', nombre: 'Jazz', fuente: 'muestras', graves: -3, agudos: -2, reverb: { mezcla: 0.2, segundos: 1.4 }, tono: 1.12, corte: 9000 },
+  { id: 'lofi', nombre: 'Lo-fi', fuente: 'muestras', graves: 4, agudos: -6, reverb: { mezcla: 0.15, segundos: 0.9 }, tono: 0.85, corte: 3800, sucio: 0.35 },
+  { id: 'metal', nombre: 'Metal', fuente: 'capa', graves: 6, agudos: 7, reverb: { mezcla: 0.18, segundos: 0.8 }, tono: 0.93, sucio: 0.2 },
+  { id: 'trap', nombre: 'Trap', fuente: 'sintesis', graves: 5, agudos: 4, reverb: { mezcla: 0.05, segundos: 0.6 }, bombo808: true },
 ];
 
 export const leerKit = (guardado: string | null) => KITS.find(k => k.id === guardado)?.id ?? KITS[0]!.id;

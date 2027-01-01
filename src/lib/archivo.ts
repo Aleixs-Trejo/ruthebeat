@@ -1,7 +1,7 @@
 // El archivo .ruthebeat: firma, largo de la cabecera, cabecera JSON y los audios seguidos.
 import { KITS, PIEZAS } from './bateria';
 import { barrasDe, COMPASES, type Mapa } from './compas';
-import { EFECTOS, leerEfectos } from './efectos';
+import { leerEfectos } from './efectos';
 import { INSTRUMENTOS } from './instrumentos';
 import { PISTAS_MAXIMAS, type Pista, type Proyecto } from './proyecto';
 import { actualizar, COMPASES_MAXIMOS, type Secuencia, MEDIDA, type Redoble } from './secuencia';
@@ -152,7 +152,7 @@ const leerPista = (p: any): Pista =>
     bpmAjuste: siHay(p.bpmAjuste, v => numero(v, 40, 240)),
     instrumento: siHay(p.instrumento, v => uno(v, INSTRUMENTOS.map(i => i.id))),
     kit: siHay(p.kit, v => uno(v, KITS.map(k => k.id))),
-    efectos: siHay(p.efectos, v => (exigir(EFECTOS.every(e => v?.[e.id])), leerEfectos(JSON.stringify(v)))),
+    efectos: siHay(p.efectos, v => (exigir(v && typeof v === 'object'), leerEfectos(JSON.stringify(v)))),
     paneo: siHay(p.paneo, v => numero(v, -100, 100)),
     secuencia: siHay(p.secuencia, leerSecuencia),
   });

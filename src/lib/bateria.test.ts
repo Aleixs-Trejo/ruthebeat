@@ -36,7 +36,7 @@ test('solo el hi-hat cerrado o de pedal corta al abierto', () => {
 
 test('lo guardado que no sirve vuelve al valor inicial', () => {
   expect(leerKit('pop')).toBe('pop');
-  expect(leerKit('jazz')).toBe(KITS[0]!.id);
+  expect(leerKit('otro')).toBe(KITS[0]!.id);
   expect(leerKit(null)).toBe('rock');
   expect(leerVista('pads')).toBe('pads');
   expect(leerVista('x')).toBe('bateria');

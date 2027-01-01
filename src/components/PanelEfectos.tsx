@@ -5,6 +5,12 @@ import { BOTON, BOTON_ICONO } from './estilos';
 import { Perilla } from './Perilla';
 
 const COLORES = {
+  compresor: { perilla: 'text-turquesa', fondo: 'bg-turquesa' },
+  wah: { perilla: 'text-ambar', fondo: 'bg-ambar' },
+  bitcrusher: { perilla: 'text-rosa', fondo: 'bg-rosa' },
+  ecualizador: { perilla: 'text-azul', fondo: 'bg-azul' },
+  phaser: { perilla: 'text-turquesa', fondo: 'bg-turquesa' },
+  tremolo: { perilla: 'text-ambar', fondo: 'bg-ambar' },
   distorsion: { perilla: 'text-rosa', fondo: 'bg-rosa' },
   chorus: { perilla: 'text-turquesa', fondo: 'bg-turquesa' },
   eco: { perilla: 'text-ambar', fondo: 'bg-ambar' },
@@ -24,7 +30,7 @@ export const PanelEfectos = ({ efectos, alCambiar }: { efectos: EstadoEfectos; a
       <dialog
         ref={panel}
         aria-label="Efectos"
-        class="m-auto max-h-[96dvh] w-[96vw] max-w-3xl overflow-y-auto rounded-xl border border-black bg-panel p-2 text-white backdrop:bg-black/60"
+        class="m-auto max-h-[96dvh] w-[96vw] max-w-5xl overflow-y-auto rounded-xl border border-black bg-panel p-2 text-white backdrop:bg-black/60"
         // Un clic en el fondo (fuera del contenido) cierra el panel.
         onClick={e => e.target === e.currentTarget && e.currentTarget.close()}
       >
@@ -37,7 +43,7 @@ export const PanelEfectos = ({ efectos, alCambiar }: { efectos: EstadoEfectos; a
             <X aria-hidden="true" size={20} />
           </button>
         </div>
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
           {EFECTOS.map(({ id, nombre, controles }) => {
             const { activo, valores } = efectos[id];
             const perilla = (i: number) => (

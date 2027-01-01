@@ -44,9 +44,11 @@ export const crearBateria = (salida: Tone.ToneAudioNode) => {
   agudos.frequency.value = 4500;
   Tone.connect(entrada, graves);
   Tone.connect(graves, agudos);
-  Tone.connect(agudos, salida);
+  const corte = contexto.createBiquadFilter();
+  corte.type = 'lowpass';
+  Tone.connect(agudos, corte);
   Tone.connect(envio, sala);
-  Tone.connect(sala, salida);
+  Tone.connect(sala, corte);
 
   let kit: Kit;
   // El golpe en curso: cuándo suena y si es seco (no pasa por la sala).
@@ -69,8 +71,9 @@ export const crearBateria = (salida: Tone.ToneAudioNode) => {
   const tono = (desde: number, hasta: number, duracion: number, volumen: number, tipo: OscillatorType = 'sine') => {
     const oscilador = contexto.createOscillator();
     oscilador.type = tipo;
-    oscilador.frequency.setValueAtTime(desde, cuando);
-    oscilador.frequency.exponentialRampToValueAtTime(hasta, cuando + duracion / 2);
+    const afinado = kit.tono ?? 1;
+    oscilador.frequency.setValueAtTime(desde * afinado, cuando);
+    oscilador.frequency.exponentialRampToValueAtTime(hasta * afinado, cuando + duracion / 2);
     const ganancia = envolvente(volumen, duracion);
     Tone.connect(oscilador, ganancia);
     oscilador.start(cuando);
@@ -100,7 +103,7 @@ export const crearBateria = (salida: Tone.ToneAudioNode) => {
   };
 
   const SINTESIS: Record<IdPieza, (v: number) => GainNode> = {
-    bombo: v => tono(150, 45, 0.45, v),
+    bombo: v => (kit.bombo808 ? tono(110, 38, 1.5, v * 1.2) : tono(150, 45, 0.45, v)),
     caja: v => (tono(220, 160, 0.12, v * 0.6), ruido(1500, 0.22, v * 0.7)),
     aro: v => tono(1700, 1500, 0.04, v),
     hihat: v => ruido(8000, 0.06, v),
@@ -136,6 +139,16 @@ export const crearBateria = (salida: Tone.ToneAudioNode) => {
       agudos.gain.value = nuevo.agudos;
       sala.buffer = impulso(nuevo.reverb.segundos);
       envio.gain.value = nuevo.reverb.mezcla;
+      corte.frequency.value = nuevo.corte ?? contexto.sampleRate / 2;
+      // La saturación solo existe en los kits que la usan: un WaveShaper sin curva deja todo mudo aquí.
+      corte.disconnect();
+      const k = (nuevo.sucio ?? 0) * 6;
+      if (!k) return Tone.connect(corte, salida);
+      const sucio = contexto.createWaveShaper();
+      // Redondea los picos; el 0.65 compensa que además sube el volumen.
+      sucio.curve = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh(k * (i / 511.5 - 1)) * (0.65 / Math.tanh(k)));
+      Tone.connect(corte, sucio);
+      Tone.connect(sucio, salida);
     },
     tocar: ({ id, muestra, volumen }: Pieza, fuerza: number, en = contexto.currentTime) => {
       cuando = en;
@@ -148,6 +161,7 @@ export const crearBateria = (salida: Tone.ToneAudioNode) => {
       else {
         const fuente = contexto.createBufferSource();
         fuente.buffer = buffer;
+        fuente.playbackRate.value = kit.tono ?? 1;
         ganancia = contexto.createGain();
         ganancia.gain.value = nivel;
         Tone.connect(fuente, ganancia);

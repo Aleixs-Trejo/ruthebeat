@@ -60,7 +60,7 @@ export const fijarInstrumento = async (id: IdInstrumento) => {
 };
 
 export const aplicarEfectos = (estado: EstadoEfectos) => {
-  const activos = EFECTOS.filter(({ id }) => estado[id].activo).map(({ id }) => {
+  const activos = EFECTOS.filter(({ id }) => estado[id]?.activo).map(({ id }) => {
     const efecto = efectos.get(id) ?? FABRICAS_EFECTOS[id]();
     efectos.set(id, efecto);
     efecto.aplicar(estado[id].valores);

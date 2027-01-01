@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { EFECTOS, efectosIniciales, escalar, leerEfectos, alternar, moverPerilla, restablecer } from './efectos';
 
-test('cada efecto tiene dos perillas y una mezcla, apagado de inicio', () => {
-  expect(EFECTOS.map(e => e.id)).toEqual(['distorsion', 'chorus', 'eco', 'reverb']);
+test('cada efecto tiene tres perillas, apagado de inicio', () => {
+  expect(EFECTOS.map(e => e.id)).toEqual(['compresor', 'wah', 'distorsion', 'bitcrusher', 'ecualizador', 'chorus', 'phaser', 'tremolo', 'eco', 'reverb']);
   for (const efecto of EFECTOS) {
     expect(efecto.controles).toHaveLength(3);
     expect(efectosIniciales()[efecto.id].activo).toBe(false);

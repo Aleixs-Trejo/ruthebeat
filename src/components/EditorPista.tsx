@@ -6,7 +6,7 @@ import { iniciarClics } from '../audio/pista';
 import { prepararBucle, sonarDesde, sonarNota } from '../audio/bucle';
 import { clicsDe, clicsEnBucle } from '../lib/cancion';
 import { KITS, leerKit, PIEZAS } from '../lib/bateria';
-import { efectosIniciales, type EstadoEfectos } from '../lib/efectos';
+import { leerEfectos, type EstadoEfectos } from '../lib/efectos';
 import { crearHistorial, deshacer, iguales, registrar, rehacer } from '../lib/historial';
 import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento, octavaDe } from '../lib/instrumentos';
 import { patronesPara, ponerPatron, type Patron } from '../lib/patrones';
@@ -59,7 +59,7 @@ const SELECTOR = 'min-h-10 min-w-0 cursor-pointer rounded-md border border-black
 
 // La pista llega sin guardar si es nueva: solo existe al pulsar Guardar.
 export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerrar }: { pista: Pista; nueva: boolean; bpm: number; swing: number; marcaInicial?: number; alCerrar: () => void }) => {
-  const [inicial] = useState(() => ({ ...pista, secuencia: pista.secuencia ?? secuenciaVacia(), efectos: pista.efectos ?? efectosIniciales() }));
+  const [inicial] = useState(() => ({ ...pista, secuencia: pista.secuencia ?? secuenciaVacia(), efectos: leerEfectos(JSON.stringify(pista.efectos ?? null)) }));
   const [historial, setHistorial] = useState(() => crearHistorial(inicial));
   const borrador = historial.actual;
   // Las perillas mandan muchos cambios seguidos: cuentan como uno.

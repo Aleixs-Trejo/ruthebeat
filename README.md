@@ -60,5 +60,5 @@ src/
 ## Créditos de las muestras
 
 - Piano: [Salamander Grand Piano](https://github.com/Tonejs/audio), de Alexander Holm (CC BY 3.0).
-- Guitarra y cuerdas: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) (CC BY 3.0).
+- Guitarra, cuerdas y saxo: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) (CC BY 3.0).
 - Batería: [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), de Versilian Studios y Karoryfer Samples (CC0).

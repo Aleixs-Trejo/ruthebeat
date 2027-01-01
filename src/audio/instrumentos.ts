@@ -39,15 +39,6 @@ const FABRICAS: Record<IdSintetizador, () => Tone.PolySynth<any>> = {
       filter: { type: 'lowpass', Q: 2 },
       filterEnvelope: { attack: 0.07, decay: 0.2, sustain: 0.6, release: 0.2, baseFrequency: 400, octaves: 3 },
     }),
-  saxo: () =>
-    new Tone.PolySynth(Tone.MonoSynth, {
-      volume: -14,
-      // Armónicos impares fuertes: el tono nasal de la lengüeta.
-      oscillator: { type: 'custom', partials: [1, 0.5, 0.7, 0.3, 0.45, 0.2, 0.25, 0.1, 0.12] },
-      envelope: { attack: 0.06, decay: 0.2, sustain: 0.85, release: 0.18 },
-      filter: { type: 'lowpass', Q: 3 },
-      filterEnvelope: { attack: 0.09, decay: 0.3, sustain: 0.7, release: 0.2, baseFrequency: 350, octaves: 2.6 },
-    }),
   lead: () =>
     new Tone.PolySynth(Tone.Synth, {
       volume: -14,
@@ -90,4 +81,4 @@ const cargarMuestras = ({ carpeta, notas, volumen }: (typeof MUESTRAS)[keyof typ
   });
 
 export const crearInstrumento = async (id: IdInstrumento): Promise<Instrumento> =>
-  id === 'piano' || id === 'guitarra' || id === 'cuerdas' ? cargarMuestras(MUESTRAS[id]) : crearSintetizador(id);
+  id in MUESTRAS ? cargarMuestras(MUESTRAS[id as keyof typeof MUESTRAS]) : crearSintetizador(id as IdSintetizador);
