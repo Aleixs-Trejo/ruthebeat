@@ -25,12 +25,12 @@ import { PanelEfectos } from './PanelEfectos';
 import { Pestanas } from './Pestanas';
 import { VentanaTramo } from './VentanaTramo';
 
-const filasDe = (bateria: boolean, octava: number): Fila[] =>
+const filasDe = (bateria: boolean, octava: number, octavas: number): Fila[] =>
   bateria
     ? PIEZAS.map(p => ({ clave: p.id, nombre: p.nombre, pieza: p.id }))
     : // De Si a Do: lo agudo arriba.
-      Array.from({ length: 12 }, (_, i) => {
-        const midi = (octava + 1) * 12 + 11 - i;
+      Array.from({ length: 12 * octavas }, (_, i) => {
+        const midi = (octava + octavas) * 12 + 11 - i;
         const nombre = nombreNota(midi);
         return { clave: nombre, nombre, midi, oscura: nombre.includes('#') };
       });
@@ -64,6 +64,9 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     const primera = inicial.secuencia.casillas.find(c => c.midi)?.midi;
     return primera ? Math.min(7, Math.max(1, Math.floor(primera / 12) - 1)) : octavaDe(inicial.instrumento);
   });
+  const [octavas, setOctavas] = useState(1);
+  // La de arriba no puede salirse del piano.
+  const grave = Math.min(octava, 8 - octavas);
   const [escuchando, setEscuchando] = useState(false);
   // En pistas largas el audio nuevo tarda: se avisa en el mismo botón.
   const [generando, setGenerando] = useState(false);
@@ -559,13 +562,16 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
                   Humanizar
                 </button>
                 {!bateria && (
-                  <div class="flex items-center gap-2">
-                    <button type="button" class={flecha} aria-label="Bajar octava" disabled={octava <= 1} onClick={() => setOctava(octava - 1)}>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" class={flecha} aria-label="Bajar octava" disabled={grave <= 1} onClick={() => setOctava(grave - 1)}>
                       <Minus aria-hidden="true" size={18} />
                     </button>
-                    <span>Octava {octava}</span>
-                    <button type="button" class={flecha} aria-label="Subir octava" disabled={octava >= 7} onClick={() => setOctava(octava + 1)}>
+                    <span>{octavas === 1 ? `Octava ${grave}` : `Octavas ${grave} y ${grave + 1}`}</span>
+                    <button type="button" class={flecha} aria-label="Subir octava" disabled={grave >= 8 - octavas} onClick={() => setOctava(grave + 1)}>
                       <Plus aria-hidden="true" size={18} />
+                    </button>
+                    <button type="button" class={`${BOTON} ${octavas === 2 ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`} aria-pressed={octavas === 2} onClick={() => setOctavas(3 - octavas)}>
+                      2 octavas
                     </button>
                   </div>
                 )}
@@ -724,7 +730,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
           vista={vista}
           fraccion={lugar / 100}
           alBuscar={buscar}
-          filas={filasDe(bateria, octava)}
+          filas={filasDe(bateria, grave, octavas)}
           fuerza={fuerza}
           flame={flame}
           redoble={redoble ? tipoRedoble : undefined}
