@@ -1,7 +1,8 @@
 import * as Tone from 'tone';
 import type { IdInstrumento } from '../lib/instrumentos';
+import { conCola } from '../lib/cancion';
 import { nombreNota } from '../lib/piano';
-import type { Pista } from '../lib/proyecto';
+import { normalizar, type Pista } from '../lib/proyecto';
 import { duracionDe, notasDe } from '../lib/secuencia';
 import { crearInstrumento, type Instrumento } from './instrumentos';
 import { activarAudio } from './motor';
@@ -15,8 +16,10 @@ export const prepararBucle = async (pista: Pista, bpm: number, swing: number) =>
   const vuelta = duracionDe(secuencia, bpm);
   const notas = notasDe(secuencia, pista.origen as 'teclado' | 'bateria', bpm, swing);
   const { canales, frecuencia } = await generar({ ...pista, notas }, bpm, vuelta);
-  const buffer = Tone.getContext().createBuffer(2, canales[0]!.length, frecuencia);
-  canales.forEach((canal, i) => buffer.getChannelData(i).set(canal));
+  const largo = Math.round(vuelta * frecuencia);
+  const dobles = normalizar(canales.map(canal => conCola(canal, largo)));
+  const buffer = Tone.getContext().createBuffer(2, largo * 2, frecuencia);
+  dobles.forEach((canal, i) => buffer.getChannelData(i).set(canal));
   return { buffer, vuelta };
 };
 
@@ -25,7 +28,7 @@ export const sonarDesde = ({ buffer, vuelta }: Awaited<ReturnType<typeof prepara
   fijarVolumenPista(100);
   const inicio = desde * vuelta;
   const cuando = ahora() + 0.05;
-  const detener = sonarPista(buffer, inicio, { inicio: 0, fin: vuelta }, true, cuando, () => {});
+  const detener = sonarPista(buffer, inicio, { inicio: vuelta, fin: vuelta * 2 }, true, cuando, () => {});
   return { detener, ancla: cuando - inicio, posicion: () => ((inicio + Math.max(0, ahora() - cuando)) % vuelta) / vuelta };
 };
 

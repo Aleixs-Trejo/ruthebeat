@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { clicsDe, clicsEnBucle, marcaDeEditor, tira, unidades } from './cancion';
+import { clicsDe, clicsEnBucle, marcaDeEditor, tira, unidades, conCola } from './cancion';
 
 test('la canción se mide en compases de su largo, o en segundos sin BPM', () => {
   expect(unidades({ general: '3/4' }, 120, 3).map(u => [u.inicio, u.fin])).toEqual([[0, 1.5], [1.5, 3]]);
@@ -25,4 +25,10 @@ test('el editor abre en la casilla de ese momento, sin pasar de la última', () 
   expect(marcaDeEditor(4, 120, s)).toBe(0.5);
   expect(marcaDeEditor(100, 120, { ...s, compases: 1 })).toBe(15 / 16);
   expect(marcaDeEditor(1, 120, { ...s, compases: 2, compas: { general: '2/4' } })).toBe(0.5);
+});
+
+test('en el bucle, lo que sigue sonando al final continúa en la vuelta siguiente, no en la primera', () => {
+  expect([...conCola(new Float32Array([1, 0, 0, 0.5]), 3)]).toEqual([1, 0, 0, 1.5, 0, 0]);
+  // Una cola más larga que la vuelta da más de una.
+  expect([...conCola(new Float32Array([0, 0, 0.5, 0.25, 0.125]), 2)]).toEqual([0, 0, 0.625, 0.25]);
 });

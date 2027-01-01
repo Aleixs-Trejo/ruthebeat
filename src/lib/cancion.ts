@@ -46,3 +46,12 @@ export const marcaDeEditor = (segundos: number, bpm: number, secuencia: Secuenci
   const celda = celdasDe(secuencia).findLast(c => c.paso <= paso);
   return (celda?.paso ?? 0) / partesDe(secuencia);
 };
+
+// Dos vueltas seguidas: la primera limpia y la segunda, que es la que se repite, con las colas encima.
+export const conCola = (canal: Float32Array, largo: number) => {
+  const doble = new Float32Array(largo * 2);
+  doble.set(canal.subarray(0, largo));
+  doble.set(canal.subarray(0, largo), largo);
+  for (let i = largo; i < canal.length; i++) doble[largo + (i % largo)]! += canal[i]!;
+  return doble;
+};

@@ -235,7 +235,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
 
   return (
     <div ref={marco} class="overflow-x-auto pb-2" role="group" aria-label="Cuadrícula">
-      <div class="relative flex w-max min-w-full flex-col gap-0.5">
+      <div class="relative flex w-max min-w-full flex-col gap-0.5 overflow-x-clip">
         <div
           role="slider"
           tabIndex={0}
