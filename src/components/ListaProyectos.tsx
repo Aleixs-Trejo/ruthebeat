@@ -1,8 +1,8 @@
 import { confirmar } from '../stores/confirmacion';
 import { useStore } from '@nanostores/preact';
-import { FolderOpen, Plus, Trash, Upload } from 'lucide-preact';
-import { useRef, useState } from 'preact/hooks';
-import { abrirArchivo } from '../stores/archivo';
+import { Download, FolderOpen, Plus, Trash, Upload } from 'lucide-preact';
+import { useMemo, useRef, useState } from 'preact/hooks';
+import { abrirArchivo, pendienteDeRespaldo, respaldar } from '../stores/archivo';
 import { $ocupado, $proyectos, borrarProyecto, crearProyecto, rutaEstudio } from '../stores/estudio';
 import { BOTON, BOTON_ICONO } from './estilos';
 
@@ -11,6 +11,7 @@ export const ListaProyectos = () => {
   const [nombre, setNombre] = useState('');
   const ocupado = useStore($ocupado);
   const archivo = useRef<HTMLInputElement>(null);
+  const pendiente = useMemo(() => !!proyectos?.length && pendienteDeRespaldo(proyectos), [proyectos]);
 
   return (
     <div class="flex flex-col gap-4">
@@ -36,10 +37,20 @@ export const ListaProyectos = () => {
           Crear
         </button>
       </form>
-      <button type="button" class={`${BOTON} self-center bg-turquesa text-fondo`} disabled={ocupado} onClick={() => archivo.current!.click()}>
-        <Upload aria-hidden="true" size={18} />
-        {ocupado ? 'Abriendo…' : 'Abrir archivo'}
-      </button>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button type="button" class={`${BOTON} bg-turquesa text-fondo`} disabled={ocupado} onClick={() => archivo.current!.click()}>
+          <Upload aria-hidden="true" size={18} />
+          Abrir archivo
+        </button>
+        {!!proyectos?.length && (
+          <button type="button" class={`${BOTON} bg-panel text-white`} disabled={ocupado} onClick={() => void respaldar()}>
+            <Download aria-hidden="true" size={18} />
+            Respaldar todo
+          </button>
+        )}
+      </div>
+      {ocupado && <p class="text-center text-sm text-white/70" role="status">Trabajando…</p>}
+      {pendiente && <p class="text-center text-sm text-ambar">Hace más de 7 días que no respaldas. Si borras los datos del navegador, se pierden tus canciones.</p>}
       <input
         ref={archivo}
         type="file"
