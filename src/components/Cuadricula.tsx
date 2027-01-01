@@ -227,7 +227,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, alCamb
   }, [posicion, marca, partes]);
 
   const pulsar = (fila: Fila, paso: number) => {
-    const lugar = { pieza: fila.pieza, midi: fila.midi, paso, ...(fila.pieza && fuerza !== 1 && { fuerza }), ...(fila.pieza && flame && { flame }) };
+    const lugar = { pieza: fila.pieza, midi: fila.midi, paso, ...(fuerza !== 1 && { fuerza }), ...(fila.pieza && flame && { flame }) };
     const puesta = !casillaEn(secuencia, lugar);
     const nueva = alternar(secuencia, lugar);
     alCambiar(nueva);

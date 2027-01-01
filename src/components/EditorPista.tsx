@@ -353,16 +353,16 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
               <option key={o.id} value={o.id}>{o.nombre}</option>
             ))}
           </select>
-          {bateria && (
-            <div role="group" aria-label="Fuerza de los golpes" class="flex flex-wrap gap-1">
-              {FUERZAS.map(f => (
-                <button key={f.valor} type="button" class={`${BOTON} ${fuerza === f.valor ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`} aria-pressed={fuerza === f.valor} onClick={() => {
-                  setFuerza(f.valor);
-                  golpear({ fuerza: f.valor });
-                }}>
-                  {f.nombre}
-                </button>
-              ))}
+          <div role="group" aria-label="Fuerza" class="flex flex-wrap gap-1">
+            {FUERZAS.map(f => (
+              <button key={f.valor} type="button" class={`${BOTON} ${fuerza === f.valor ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`} aria-pressed={fuerza === f.valor} onClick={() => {
+                setFuerza(f.valor);
+                golpear({ fuerza: f.valor });
+              }}>
+                {f.nombre}
+              </button>
+            ))}
+            {bateria && (
               <button
                 type="button"
                 class={`${BOTON} ${flame ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
@@ -375,8 +375,8 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
               >
                 Flame
               </button>
-            </div>
-          )}
+            )}
+          </div>
           <PanelEfectos efectos={borrador.efectos} alCambiar={(efectos: EstadoEfectos) => cambiar({ efectos })} />
           <label class="flex items-center gap-2">
             Compases
@@ -505,7 +505,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
             // Con el bucle sonando no hace falta la muestra suelta.
             if (escuchando) return;
             if (fila.pieza) tocar(PIEZAS.find(p => p.id === fila.pieza)!, fuerza);
-            else void sonarNota(borrador.instrumento ?? INSTRUMENTO_INICIAL, fila.midi!);
+            else void sonarNota(borrador.instrumento ?? INSTRUMENTO_INICIAL, fila.midi!, fuerza);
           }}
         />
 

@@ -35,11 +35,11 @@ export const sonarDesde = ({ buffer, vuelta }: Awaited<ReturnType<typeof prepara
 let muestra: { id: IdInstrumento; instrumento: Promise<Instrumento> } | undefined;
 
 // La nota que se oye al marcarla en la cuadrícula, sin efectos.
-export const sonarNota = async (id: IdInstrumento, midi: number) => {
+export const sonarNota = async (id: IdInstrumento, midi: number, fuerza = 1) => {
   await activarAudio();
   if (muestra?.id !== id) {
     void muestra?.instrumento.then(i => i.dispose());
     muestra = { id, instrumento: enTurno(async () => (await crearInstrumento(id)).connect(puntoDePista())) };
   }
-  (await muestra.instrumento).triggerAttackRelease(nombreNota(midi), 0.4);
+  (await muestra.instrumento).triggerAttackRelease(nombreNota(midi), 0.4, undefined, fuerza);
 };

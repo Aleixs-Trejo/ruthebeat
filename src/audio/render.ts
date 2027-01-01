@@ -57,7 +57,7 @@ const renderizar = async (pista: Pista, bpm: number | null, largo: number) => {
           }
         } else {
           const instrumento = (await crearInstrumento(pista.instrumento ?? INSTRUMENTO_INICIAL)).connect(entrada);
-          for (const n of notas) instrumento.triggerAttackRelease(nombreNota(n.midi!), Math.max(0.05, n.duracion), n.inicio);
+          for (const n of notas) instrumento.triggerAttackRelease(nombreNota(n.midi!), Math.max(0.05, n.duracion), n.inicio, n.fuerza ?? 1);
         }
       },
       Math.min(PISTA_MAXIMA, Math.max(largo, fin + COLA)),

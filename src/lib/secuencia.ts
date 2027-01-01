@@ -20,8 +20,8 @@ export interface Casilla {
   largo: number;
   pieza?: IdPieza;
   midi?: number;
-  // Solo golpes de batería.
   fuerza?: number;
+  // Solo golpes de batería.
   flame?: boolean;
 }
 
@@ -232,7 +232,8 @@ export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number
         return [{ ...golpe, inicio: previo, fuerza: golpe.fuerza * FLAME.fuerza }, { ...golpe, inicio: Math.max(golpe.inicio, previo + FLAME.antes) }];
       }
       const fin = sonarEn(c.paso + Math.max(1, Math.min(c.largo, partesDe(s) - c.paso)));
-      return { inicio: inicio * parte, duracion: (fin - inicio) * parte, midi: c.midi };
+      const fuerza = c.fuerza !== 1 && FUERZAS.some(f => f.valor === c.fuerza) ? { fuerza: c.fuerza } : {};
+      return { inicio: inicio * parte, duracion: (fin - inicio) * parte, midi: c.midi, ...fuerza };
     });
 };
 

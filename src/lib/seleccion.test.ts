@@ -116,3 +116,9 @@ test('un flame en el primer tiempo atrasa el golpe principal', () => {
   const f = conGolpe(s, s.casillas, { flame: true }).secuencia;
   expect(notasDe(f, 'bateria', 120).map(n => n.inicio)).toEqual([0, 0.03]);
 });
+
+test('las notas de teclado suenan con su fuerza', () => {
+  const s = conGolpe(poner(secuenciaVacia(), { paso: 0, midi: 60 }, { paso: 12, midi: 62 }), [], {}).secuencia;
+  const suave = conGolpe(s, [s.casillas[0]!], { fuerza: 0.5 }).secuencia;
+  expect(notasDe(suave, 'teclado', 120).map(n => n.fuerza)).toEqual([0.5, undefined]);
+});
