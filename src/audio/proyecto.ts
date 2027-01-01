@@ -19,8 +19,9 @@ export const cargarPistas = async (proyecto: Proyecto, cache = new Map<string, A
 };
 
 // null cuando no hay pistas que mezclar. completa: las que no suenan también cuentan para la duración.
-export const mezclaDe = (proyecto: Proyecto, buffers: Map<string, AudioBuffer>, completa = false) => {
-  const suenan = audibles(proyecto.pistas);
+// solo: deja sonar únicamente esa pista, con el mismo largo y la misma ubicación que en la mezcla.
+export const mezclaDe = (proyecto: Proyecto, buffers: Map<string, AudioBuffer>, completa = false, solo?: string) => {
+  const suenan = audibles(proyecto.pistas).filter(p => !solo || p.id === solo);
   const contexto = Tone.getContext();
   const canales = mezclarPistas(
     (completa ? proyecto.pistas : suenan).map(p => ({ canales: canalesDe(buffers.get(p.id)!), volumen: suenan.includes(p) ? (p.volumen * (proyecto.volumen ?? 100)) / 100 : 0, desfase: p.desfase, paneo: p.paneo })),

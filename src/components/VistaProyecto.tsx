@@ -7,7 +7,7 @@ import { marcaDeEditor } from '../lib/cancion';
 import { limitarBpm } from '../lib/pista';
 import { COMPASES_MAXIMOS, reacomodar, secuenciaVacia } from '../lib/secuencia';
 import { PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
-import { $mezcla, $ocupado, $ondas, $posicion, $seccion, $sonando, buscar, cambiarBpm, cambiarCompas, cambiarProyecto, cambiarSwing, cargarArchivo, borradorDePista, detener, exportar, fijarSeccion, posicionActual, reproducir } from '../stores/estudio';
+import { $mezcla, $ocupado, $ondas, $posicion, $seccion, $sonando, buscar, cambiarBpm, cambiarCompas, cambiarProyecto, cambiarSwing, cargarArchivo, borradorDePista, detener, exportar, exportarMidi, exportarPistas, fijarSeccion, posicionActual, reproducir } from '../stores/estudio';
 import { guardarArchivo } from '../stores/archivo';
 import { AlSoltar } from './AlSoltar';
 import { BOTON, BOTON_ICONO } from './estilos';
@@ -266,6 +266,14 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
             {f.toUpperCase()}
           </button>
         ))}
+        <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} disabled={!mezcla || ocupado} title="Un WAV por cada pista que suena" onClick={() => exportarPistas(segundos(fundidos.entrada), segundos(fundidos.salida))}>
+          <Download aria-hidden="true" size={18} />
+          Pistas sueltas
+        </button>
+        <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} disabled={ocupado} title="Las notas de todas las pistas, para otro programa de música" onClick={exportarMidi}>
+          <Download aria-hidden="true" size={18} />
+          MIDI
+        </button>
         <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} disabled={ocupado} title="Guarda el proyecto para respaldarlo o compartirlo" onClick={() => guardarArchivo(proyecto)}>
           <Save aria-hidden="true" size={18} />
           Proyecto

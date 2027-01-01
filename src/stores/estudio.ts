@@ -11,7 +11,8 @@ import { KITS } from '../lib/bateria';
 import { INSTRUMENTO_INICIAL } from '../lib/instrumentos';
 import { limpiarMapa, type Mapa } from '../lib/compas';
 import { duracionDe, notasDe, reacomodar, secuenciaVacia } from '../lib/secuencia';
-import { fundir, nuevoProyecto, PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
+import { aMidi } from '../lib/midi';
+import { audibles, fundir, nuevoProyecto, PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
 import { borrar, cambiarDatos, cambiarDatosDePista, guardar, guardarConAudio, guardarPista, listar, obtener, quitarPista, reemplazarPista, duplicarPista as copiarPista, moverPista as cambiarOrden } from '../repositories/proyectos';
 import { generar } from '../audio/render';
 import { confirmar } from './confirmacion';
@@ -244,6 +245,34 @@ export const exportar = async (formato: 'mp3' | 'wav', entrada = 0, salida = 0) 
     avisar('Guardado. Búscalo en tus descargas.');
   }, 'No se pudo crear el archivo.');
   $ocupado.set(false);
+};
+
+// Un WAV por pista, todos del mismo largo para que calcen al ponerlos juntos en otro programa.
+export const exportarPistas = async (entrada = 0, salida = 0) => {
+  const proyecto = $proyecto.get()!;
+  const suenan = audibles(proyecto.pistas);
+  if (!suenan.length) return avisar('No hay ninguna pista que suene.');
+  $ocupado.set(true);
+  await intentar(async () => {
+    for (const [i, pista] of suenan.entries()) {
+      const buffer = mezclaDe(proyecto, buffers, true, pista.id)!;
+      const canales = fundir(canalesDe(buffer), buffer.sampleRate, entrada, salida);
+      const nombre = `${limpiarNombre(proyecto.nombre, 'ruthebeat')}-${i + 1}-${limpiarNombre(pista.nombre, 'pista')}.wav`;
+      descargar(new Blob([codificarWav(canales, buffer.sampleRate)], { type: 'audio/wav' }), nombre);
+      // Sin pausa, algunos navegadores se quedan solo con la última descarga.
+      await new Promise(listo => setTimeout(listo, 400));
+    }
+    avisar('Guardado. Si el navegador lo pide, permite varias descargas.');
+  }, 'No se pudieron crear los archivos.');
+  $ocupado.set(false);
+};
+
+export const exportarMidi = () => {
+  const proyecto = $proyecto.get()!;
+  const midi = aMidi(proyecto);
+  if (!midi) return avisar('No hay pistas con notas: el audio importado no tiene MIDI.');
+  descargar(new Blob([midi], { type: 'audio/midi' }), `${limpiarNombre(proyecto.nombre, 'ruthebeat')}.mid`);
+  avisar('Guardado. Búscalo en tus descargas.');
 };
 
 // Genera el audio de las pistas escritas en la cuadrícula y lo guarda junto con lo que cambió.
