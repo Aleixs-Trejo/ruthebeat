@@ -13,8 +13,13 @@ interface Props {
 const { href, img, titulo, color, nota } = Astro.props;
 ---
 
-<a href={href} class="group flex w-full flex-col items-center gap-3 rounded-xl border border-black bg-panel p-4 transition-transform hover:-translate-y-1">
-  <Image src={img} alt="" loading="eager" fetchpriority="high" class="aspect-square h-auto w-full max-w-80 object-cover transition-transform group-hover:scale-104" />
-  <h2 class:list={['w-full rounded-md border border-black py-2 text-center text-2xl font-bold text-fondo', color]}>{titulo}</h2>
-  <p class="text-center text-sm text-white/70">{nota}</p>
+<a href={href} class="group flex w-full items-center gap-3 rounded-xl border border-black bg-panel p-3 transition-transform hover:-translate-y-1 sm:flex-col sm:p-4">
+  {/* El ancho va en la caja: el estilo global de las imágenes (100 %) gana a las clases. */}
+  <div class="w-28 shrink-0 sm:w-full sm:max-w-80">
+    <Image src={img} alt="" loading="eager" fetchpriority="high" class="aspect-square object-cover transition-transform group-hover:scale-104" />
+  </div>
+  <div class="flex min-w-0 flex-1 flex-col gap-2 sm:w-full sm:flex-none sm:gap-3">
+    <h2 class:list={['w-full rounded-md border border-black py-2 text-center text-xl font-bold text-fondo sm:text-2xl', color]}>{titulo}</h2>
+    <p class="text-center text-sm text-white/70">{nota}</p>
+  </div>
 </a>

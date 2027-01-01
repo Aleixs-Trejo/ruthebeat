@@ -32,7 +32,7 @@ export const FilaPista = ({ pista, onda, bpm, ocupado, alEditar, primera, ultima
   const interruptor = (activo: boolean, color: string) => `${BOTON_ICONO} font-bold ${activo ? `${color} text-fondo` : 'bg-fondo text-white'}`;
 
   return (
-    <li class="flex flex-col gap-1 rounded-lg border border-black bg-panel p-2 md:grid md:grid-cols-2 md:items-center md:gap-3">
+    <li class="flex flex-col gap-1 rounded-lg border border-black bg-panel p-2 md:grid md:grid-cols-2 md:gap-3">
       <div class="flex min-w-0 flex-col gap-1">
         <div class="flex items-center gap-1">
           <Icono aria-hidden="true" size={20} class="shrink-0 text-ambar" />
@@ -56,7 +56,7 @@ export const FilaPista = ({ pista, onda, bpm, ocupado, alEditar, primera, ultima
             <Trash aria-hidden="true" size={18} />
           </button>
         </div>
-        <svg viewBox={`0 0 ${onda.length || 1} 40`} preserveAspectRatio="none" class="h-10 w-full rounded-md border border-black bg-fondo" aria-hidden="true">
+        <svg viewBox={`0 0 ${onda.length || 1} 40`} preserveAspectRatio="none" class="h-10 w-full rounded-md border border-black bg-fondo md:h-0 md:min-h-10 md:flex-1" aria-hidden="true">
           {onda.map((pico, i) => (
             <rect key={i} x={i + 0.15} width="0.7" y={20 - Math.max(0.5, pico * 19)} height={Math.max(1, pico * 38)} class="fill-turquesa" />
           ))}

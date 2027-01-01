@@ -1,0 +1,13 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const base = import.meta.env.BASE_URL;
+---
+
+<Layout titulo="Página no encontrada | Are U Beat?" descripcion="Esta dirección no existe en Are U Beat?.">
+  <main class="flex min-h-dvh flex-col items-center justify-center gap-4 p-4 text-center">
+    <h1 class="text-3xl font-bold">Aquí no suena nada</h1>
+    <p class="text-sm text-white/70">La página que buscas no existe.</p>
+    <a href={base} class="rounded-md border border-black bg-turquesa px-4 py-3 text-sm font-bold text-fondo">Volver al inicio</a>
+  </main>
+</Layout>
