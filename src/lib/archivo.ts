@@ -125,6 +125,7 @@ const leerSecuencia = (s: any): Secuencia => {
     compases,
     compas,
     humanizar: siHay(s.humanizar, v => uno(v, [true] as const)),
+    pedal: siHay(s.pedal, v => uno(v, [true] as const)),
     divisiones: siHay(s.divisiones, v => leerDivisiones(v, barras.flatMap(b => b.tiempos).length)),
     casillas: lista(s.casillas, NOTAS_MAXIMAS).map(c =>
       limpio({

@@ -50,6 +50,8 @@ export interface Secuencia {
   compas?: Mapa;
   // Variar apenas tiempo y fuerza al sonar; las casillas no cambian.
   humanizar?: true;
+  // Teclado: cada nota suena hasta el final de su compás, como con el pedal del piano.
+  pedal?: true;
 }
 
 type Lugar = Omit<Casilla, 'largo'>;
@@ -260,6 +262,14 @@ export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number
     for (let previa; (previa = terminaEn.get(`${c.pieza}:${c.redoble}:${cabeza.paso}`)) && previa.paso < cabeza.paso; ) cabeza = previa;
     return cabeza;
   };
+  // Hasta dónde deja el pedal: el final del compás o la siguiente vez que suena la misma nota.
+  const compases = s.pedal ? barras(s) : [];
+  const conPedal = (c: Casilla) => {
+    const barra = compases.findLast(b => b.inicio <= c.paso);
+    if (!barra) return 0;
+    const otra = validas.find(x => x.midi === c.midi && x.paso > c.paso);
+    return Math.min(barra.inicio + barra.largo, otra?.paso ?? Infinity);
+  };
   return validas
     .flatMap((c): Nota | Nota[] => {
       const inicio = sonarEn(c.paso);
@@ -311,7 +321,7 @@ export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number
         const previo = Math.max(0, golpe.inicio - FLAME.antes);
         return [{ ...golpe, inicio: previo, fuerza: golpe.fuerza * FLAME.fuerza }, { ...golpes[0]!, inicio: Math.max(golpe.inicio, previo + FLAME.antes) }, ...golpes.slice(1)];
       }
-      const fin = sonarEn(c.paso + Math.max(1, Math.min(c.largo, partesDe(s) - c.paso)));
+      const fin = sonarEn(Math.max(c.paso + Math.max(1, Math.min(c.largo, partesDe(s) - c.paso)), conPedal(c)));
       const fuerza = c.fuerza !== 1 && FUERZAS.some(f => f.valor === c.fuerza) ? { fuerza: c.fuerza } : {};
       return { inicio: Math.max(0, inicio * parte + desvio), duracion: (fin - inicio) * parte, midi: c.midi, ...fuerza, ...matiz };
     });

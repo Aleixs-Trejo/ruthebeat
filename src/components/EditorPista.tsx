@@ -570,6 +570,17 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
                   Humanizar
                 </button>
                 {!bateria && (
+                  <button
+                    type="button"
+                    class={`${BOTON} ${secuencia.pedal ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
+                    aria-pressed={!!secuencia.pedal}
+                    title="Cada nota sigue sonando hasta el final del compás"
+                    onClick={() => cambiar({ secuencia: { ...secuencia, pedal: secuencia.pedal ? undefined : true } })}
+                  >
+                    Pedal
+                  </button>
+                )}
+                {!bateria && (
                   <div class="flex flex-wrap items-center gap-2">
                     <button type="button" class={flecha} aria-label="Bajar octava" disabled={grave <= 1} onClick={() => setOctava(grave - 1)}>
                       <Minus aria-hidden="true" size={18} />
