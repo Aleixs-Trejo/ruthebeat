@@ -2,6 +2,7 @@ import * as Tone from 'tone';
 import { DURACION_MAXIMA } from '../lib/grabacion';
 import { puntoDeGrabacion } from './motor';
 import { puntoDePista } from './pista';
+import { retenerPantalla } from './vigilia';
 import type { Nota } from '../lib/notas';
 
 export interface Audio {
@@ -55,9 +56,11 @@ export const prepararCaptura = async (conPista: boolean, alAvanzar: (segundos: n
   union.connect(procesador);
   procesador.connect(captura.destination);
 
+  const soltar = retenerPantalla();
   capturando = () => {
+    soltar();
     procesador.onaudioprocess = null;
-    desconectar.forEach(soltar => soltar());
+    desconectar.forEach(cortar => cortar());
     void captura.close();
     const canales = bloques.map(partes => {
       const canal = new Float32Array(muestras);
@@ -104,12 +107,17 @@ export const escuchar = (audio: Pick<Audio, 'canales' | 'frecuencia'>, desde: nu
   const fuente = contexto.createBufferSource();
   fuente.buffer = aBuffer(audio);
   Tone.connect(fuente, contexto.rawContext.destination);
-  fuente.onended = alTerminar;
+  const soltar = retenerPantalla();
+  fuente.onended = () => {
+    soltar();
+    alTerminar();
+  };
   fuente.start(0, desde, hasta - desde);
   const empezo = contexto.currentTime;
   return {
     posicion: () => Math.min(hasta, desde + contexto.currentTime - empezo),
     detener: () => {
+      soltar();
       fuente.onended = null;
       fuente.stop();
     },

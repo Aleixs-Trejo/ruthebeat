@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { clicsEntre, type Rejilla, type Tramo } from '../lib/pista';
+import { retenerPantalla } from './vigilia';
 
 // La pista y el metrónomo van directo a la salida: no pasan por el volumen ni los efectos del teclado.
 let salida: GainNode | undefined;
@@ -41,10 +42,15 @@ export const sonarPista = (buffer: AudioBuffer, desde: number, { inicio, fin }: 
   fuente.buffer = buffer;
   if (repite) Object.assign(fuente, { loop: true, loopStart: inicio, loopEnd: fin });
   Tone.connect(fuente, puntoDePista());
-  fuente.onended = alTerminar;
+  const soltar = retenerPantalla();
+  fuente.onended = () => {
+    soltar();
+    alTerminar();
+  };
   if (repite) fuente.start(cuando, desde);
   else fuente.start(cuando, desde, fin - desde);
   return () => {
+    soltar();
     fuente.onended = null;
     fuente.stop();
   };
@@ -80,7 +86,9 @@ export const iniciarClics = (entre: (desde: number, hasta: number) => { en: numb
   };
   programar();
   const reloj = setInterval(programar, 50);
+  const soltar = retenerPantalla();
   return () => {
+    soltar();
     clearInterval(reloj);
     programados.forEach(silenciar => silenciar());
   };
