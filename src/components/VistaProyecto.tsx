@@ -7,7 +7,7 @@ import { marcaDeEditor } from '../lib/cancion';
 import { limitarBpm } from '../lib/pista';
 import { COMPASES_MAXIMOS, reacomodar, secuenciaVacia } from '../lib/secuencia';
 import { PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
-import { $mezcla, $ocupado, $ondas, $posicion, $sonando, buscar, cambiarBpm, cambiarCompas, cambiarProyecto, cambiarSwing, cargarArchivo, borradorDePista, detener, exportar, posicionActual, reproducir } from '../stores/estudio';
+import { $mezcla, $ocupado, $ondas, $posicion, $seccion, $sonando, buscar, cambiarBpm, cambiarCompas, cambiarProyecto, cambiarSwing, cargarArchivo, borradorDePista, detener, exportar, fijarSeccion, posicionActual, reproducir } from '../stores/estudio';
 import { guardarArchivo } from '../stores/archivo';
 import { AlSoltar } from './AlSoltar';
 import { BOTON, BOTON_ICONO } from './estilos';
@@ -39,6 +39,7 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
   const mezcla = useStore($mezcla);
   const ondas = useStore($ondas);
   const posicion = useStore($posicion);
+  const seccion = useStore($seccion);
   const sonando = useStore($sonando);
   const ocupado = useStore($ocupado);
   const [viva, setViva] = useState(0);
@@ -169,6 +170,12 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
           </div>
           <span class="w-10 shrink-0 text-right text-sm tabular-nums">{reloj(cabeza)}</span>
         </div>
+      )}
+      {/* En Mezcla también da vueltas: que se vea por qué y cómo quitarlo. */}
+      {seccion && (
+        <button type="button" class="cursor-pointer self-center text-xs text-ambar underline" onClick={() => fijarSeccion(null)}>
+          Repitiendo una sección · Quitar
+        </button>
       )}
       {mezcla && <Medidor buffer={mezcla.buffer} segundos={sonando ? cabeza : duracion} />}
 

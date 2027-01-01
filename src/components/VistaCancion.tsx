@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useRef } from 'preact/hooks';
-import { tira, unidades } from '../lib/cancion';
+import { useStore } from '@nanostores/preact';
+import { Repeat } from 'lucide-preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { tira, tramoDe, unidades } from '../lib/cancion';
 import { audibles, type Pista, type Proyecto } from '../lib/proyecto';
-import { buscar, canalesDePista } from '../stores/estudio';
+import { $seccion, buscar, canalesDePista, fijarSeccion } from '../stores/estudio';
+import { BOTON } from './estilos';
 
 // En píxeles: un compás de 4/4 (o un segundo), cada pico y la columna fija de nombres.
 const ANCHO = 32;
@@ -49,62 +52,110 @@ export const VistaCancion = ({ proyecto, cabeza, alAbrir }: Props) => {
   const apuntar = (e: PointerEvent) => saltar(barraEn((e.clientX - (e.currentTarget as Element).getBoundingClientRect().left) / porSegundo));
   const actual = barraEn(cabeza);
 
+  const seccion = useStore($seccion);
+  // Con el botón, arrastrar marca sin Ctrl (en el teléfono no hay teclas).
+  const [modo, setModo] = useState(false);
+  // Compases que se están marcando; se aplican al soltar para no reiniciar el sonido a cada paso.
+  const [marca, setMarca] = useState<[number, number] | null>(null);
+  const tramo = marca ? tramoDe(barras, ...marca) : seccion;
+  const barraDe = (e: PointerEvent) => barraEn((e.clientX - (e.currentTarget as Element).getBoundingClientRect().left) / porSegundo);
+  const soltar = () => {
+    arrastrando.current = false;
+    if (!marca) return;
+    fijarSeccion(tramoDe(barras, ...marca));
+    setMarca(null);
+  };
+
   if (!pistas.length) return <p class="text-center text-sm text-white/70">Agrega la primera pista en Mezcla.</p>;
 
   return (
-    <div ref={marco} class="overflow-x-auto pb-2" role="group" aria-label="Canción">
-      <div class="relative flex w-max flex-col gap-1">
-        <div class="flex">
-          <span class="sticky left-0 z-20 w-20 shrink-0 bg-fondo" />
-          <div
-            role="slider"
-            tabIndex={0}
-            aria-label={proyecto.bpm ? 'Ir a un compás' : 'Ir a un segundo'}
-            aria-valuemin={proyecto.bpm ? 1 : 0}
-            aria-valuemax={proyecto.bpm ? total : total - 1}
-            aria-valuenow={actual + (proyecto.bpm ? 1 : 0)}
-            class="flex h-8 cursor-pointer touch-none items-center text-xs text-white/70 select-none"
-            onPointerDown={e => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              ultimo.current = -1;
-              arrastrando.current = true;
-              apuntar(e);
-            }}
-            onLostPointerCapture={() => (arrastrando.current = false)}
-            onPointerMove={e => e.currentTarget.hasPointerCapture(e.pointerId) && apuntar(e)}
-            onKeyDown={e => {
-              const destino = { ArrowLeft: actual - 1, ArrowRight: actual + 1, Home: 0, End: total - 1 }[e.key];
-              if (destino === undefined) return;
-              e.preventDefault();
-              ultimo.current = -1;
-              saltar(destino);
-            }}
-          >
-            {barras.map((b, i) => (
-              <span key={i} class="flex h-full shrink-0 flex-col justify-center border-l border-white/20 pl-0.5 leading-tight whitespace-nowrap tabular-nums" style={{ width: `${(b.fin - b.inicio) * porSegundo}px` }}>
-                {proyecto.bpm ? i + 1 : i % 5 === 0 ? i : ''}
-                {/* El compás se escribe donde cambia. */}
-                {b.compas && b.compas !== (barras[i - 1]?.compas ?? '4/4') && <span class="text-[0.6rem] text-turquesa">{b.compas}</span>}
+    <div class="flex flex-col gap-2">
+      <div class="flex flex-wrap items-center gap-2 text-xs text-white/70">
+        <button
+          type="button"
+          class={`${BOTON} ${modo || seccion ? 'bg-ambar text-fondo' : 'bg-panel text-white'}`}
+          aria-pressed={modo || !!seccion}
+          onClick={() => {
+            setModo(!modo && !seccion);
+            if (seccion) fijarSeccion(null);
+          }}
+        >
+          <Repeat aria-hidden="true" size={16} />
+          Sección
+        </button>
+        <span>{modo && !seccion ? 'Arrastra sobre la regla para marcar el tramo.' : seccion ? 'Se repite el tramo marcado.' : ''}</span>
+        {!modo && !seccion && <span class="hidden sm:inline">Ctrl + arrastrar sobre la regla para repetir un tramo.</span>}
+      </div>
+      <div ref={marco} class="overflow-x-auto pb-2" role="group" aria-label="Canción">
+        <div class="relative flex w-max flex-col gap-1">
+          <div class="flex">
+            <span class="sticky left-0 z-20 w-20 shrink-0 bg-fondo" />
+            <div
+              role="slider"
+              tabIndex={0}
+              aria-label={proyecto.bpm ? 'Ir a un compás' : 'Ir a un segundo'}
+              aria-valuemin={proyecto.bpm ? 1 : 0}
+              aria-valuemax={proyecto.bpm ? total : total - 1}
+              aria-valuenow={actual + (proyecto.bpm ? 1 : 0)}
+              class="flex h-8 cursor-pointer touch-none items-center text-xs text-white/70 select-none"
+              onPointerDown={e => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                ultimo.current = -1;
+                arrastrando.current = true;
+                if (!modo && !e.ctrlKey && !e.metaKey) return apuntar(e);
+                const i = barraDe(e);
+                setMarca([i, i]);
+              }}
+              onLostPointerCapture={soltar}
+              onPointerMove={e => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                if (!marca) return apuntar(e);
+                const i = barraDe(e);
+                if (i !== marca[1]) setMarca([marca[0], i]);
+              }}
+              onKeyDown={e => {
+                const destino = { ArrowLeft: actual - 1, ArrowRight: actual + 1, Home: 0, End: total - 1 }[e.key];
+                if (destino === undefined) return;
+                e.preventDefault();
+                if (e.shiftKey) {
+                  const hasta = Math.min(total - 1, Math.max(0, destino));
+                  // Se estira desde la sección que haya, o desde el compás actual.
+                  const a = seccion ? Math.min(barraEn(seccion.inicio), hasta) : actual;
+                  return fijarSeccion(tramoDe(barras, a, hasta));
+                }
+                ultimo.current = -1;
+                saltar(destino);
+              }}
+            >
+              {barras.map((b, i) => (
+                <span key={i} class="flex h-full shrink-0 flex-col justify-center border-l border-white/20 pl-0.5 leading-tight whitespace-nowrap tabular-nums" style={{ width: `${(b.fin - b.inicio) * porSegundo}px` }}>
+                  {proyecto.bpm ? i + 1 : i % 5 === 0 ? i : ''}
+                  {/* El compás se escribe donde cambia. */}
+                  {b.compas && b.compas !== (barras[i - 1]?.compas ?? '4/4') && <span class="text-[0.6rem] text-turquesa">{b.compas}</span>}
+                </span>
+              ))}
+            </div>
+          </div>
+          {pistas.map(({ pista, audio }) => (
+            <div key={pista.id} class="flex">
+              <span class="sticky left-0 z-20 flex h-10 w-20 shrink-0 items-center bg-fondo pr-1 text-xs font-bold" title={pista.nombre}>
+                <span class="truncate">{pista.nombre}</span>
               </span>
-            ))}
-          </div>
+              <Tira
+                audio={audio}
+                pista={pista}
+                paso={PICO / porSegundo}
+                total={Math.round(largo / PICO)}
+                apagada={!suenan.has(pista.id)}
+                alAbrir={pista.secuencia ? x => alAbrir(pista, x === null ? cabeza : barras[barraEn(x / porSegundo)]!.inicio) : undefined}
+              />
+            </div>
+          ))}
+          {tramo && (
+            <div class="pointer-events-none absolute inset-y-0 z-10 border-x-2 border-ambar bg-ambar/20" style={{ left: `${NOMBRES + tramo.inicio * porSegundo}px`, width: `${(tramo.fin - tramo.inicio) * porSegundo}px` }} aria-hidden="true" />
+          )}
+          <div class="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-rosa" style={{ left: `${NOMBRES + x}px` }} aria-hidden="true" />
         </div>
-        {pistas.map(({ pista, audio }) => (
-          <div key={pista.id} class="flex">
-            <span class="sticky left-0 z-20 flex h-10 w-20 shrink-0 items-center bg-fondo pr-1 text-xs font-bold" title={pista.nombre}>
-              <span class="truncate">{pista.nombre}</span>
-            </span>
-            <Tira
-              audio={audio}
-              pista={pista}
-              paso={PICO / porSegundo}
-              total={Math.round(largo / PICO)}
-              apagada={!suenan.has(pista.id)}
-              alAbrir={pista.secuencia ? x => alAbrir(pista, x === null ? cabeza : barras[barraEn(x / porSegundo)]!.inicio) : undefined}
-            />
-          </div>
-        ))}
-        <div class="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-rosa" style={{ left: `${NOMBRES + x}px` }} aria-hidden="true" />
       </div>
     </div>
   );

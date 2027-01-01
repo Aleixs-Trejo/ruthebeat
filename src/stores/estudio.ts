@@ -1,6 +1,7 @@
 import { atom } from 'nanostores';
 import { activarAudio } from '../audio/motor';
-import { ahora, cargarAudio, fijarVolumenPista, sonarPista } from '../audio/pista';
+import { desdeEn, enSeccion } from '../lib/cancion';
+import { ahora, alargar, cargarAudio, fijarVolumenPista, sonarPista } from '../audio/pista';
 import { aWav, canalesDe, cargarPistas, mezclaDe } from '../audio/proyecto';
 import { descargar } from '../lib/descarga';
 import { codificarWav, limpiarNombre, picos } from '../lib/grabacion';
@@ -29,6 +30,8 @@ export const $mezcla = atom<{ buffer: AudioBuffer; onda: number[]; tope: boolean
 export const $posicion = atom(0);
 export const $sonando = atom(false);
 export const $ocupado = atom(false);
+// El tramo que se repite, en segundos. No se guarda con el proyecto.
+export const $seccion = atom<{ inicio: number; fin: number } | null>(null);
 
 let buffers = new Map<string, AudioBuffer>();
 let detenerBase: (() => void) | undefined;
@@ -40,7 +43,11 @@ export const canalesDePista = (id: string) => {
   return buffer && { canales: canalesDe(buffer), frecuencia: buffer.sampleRate };
 };
 
-export const posicionActual = () => Math.max(partida, ahora() - ancla);
+export const posicionActual = () => {
+  const seccion = $seccion.get();
+  const segundo = Math.max(partida, ahora() - ancla);
+  return seccion ? enSeccion(segundo, seccion) : segundo;
+};
 
 export const detener = () => {
   if (detenerBase) $posicion.set(posicionActual());
@@ -56,16 +63,26 @@ export const reproducir = async () => {
   await activarAudio();
   detener();
   const { duration } = mezcla.buffer;
-  const desde = $posicion.get() < duration - 0.05 ? $posicion.get() : 0;
+  const seccion = $seccion.get();
+  const desde = seccion ? desdeEn($posicion.get(), seccion) : $posicion.get() < duration - 0.05 ? $posicion.get() : 0;
   partida = desde;
   ancla = ahora() + 0.1 - desde;
   fijarVolumenPista(100);
-  detenerBase = sonarPista(mezcla.buffer, desde, { inicio: 0, fin: duration }, false, ahora() + 0.1, () => {
+  const buffer = seccion ? alargar(mezcla.buffer, seccion.fin) : mezcla.buffer;
+  detenerBase = sonarPista(buffer, desde, seccion ?? { inicio: 0, fin: duration }, !!seccion, ahora() + 0.1, () => {
     detenerBase = undefined;
     $sonando.set(false);
     $posicion.set(0);
   });
   $sonando.set(true);
+};
+
+export const fijarSeccion = (seccion: { inicio: number; fin: number } | null) => {
+  const seguia = $sonando.get();
+  // Antes de cambiarla: la posición se lee con la sección que está sonando.
+  detener();
+  $seccion.set(seccion);
+  if (seguia) void reproducir();
 };
 
 export const buscar = (segundos: number) => {
@@ -312,6 +329,8 @@ export const cambiarSwing = async (swing: number) => {
 };
 
 export const cambiarBpm = async (bpm: number | null) => {
+  // Los compases cambian de lugar.
+  fijarSeccion(null);
   if (bpm === $proyecto.get()!.bpm) return;
   const pistas = (await releer()).pistas.filter(p => p.secuencia);
   if (!pistas.length) return cambiarProyecto({ bpm });
@@ -320,6 +339,7 @@ export const cambiarBpm = async (bpm: number | null) => {
 };
 
 export const cambiarCompas = async (mapa: Mapa) => {
+  fijarSeccion(null);
   const proyecto = await releer();
   const compas = limpiarMapa(mapa);
   if ($ocupado.get() || JSON.stringify(compas) === JSON.stringify(proyecto.compas)) return;

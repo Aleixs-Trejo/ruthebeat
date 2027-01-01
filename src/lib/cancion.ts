@@ -55,3 +55,14 @@ export const conCola = (canal: Float32Array, largo: number) => {
   for (let i = largo; i < canal.length; i++) doble[largo + (i % largo)]! += canal[i]!;
   return doble;
 };
+
+interface Seccion {
+  inicio: number;
+  fin: number;
+}
+
+export const tramoDe = (barras: Seccion[], a: number, b: number) => ({ inicio: barras[Math.min(a, b)]!.inicio, fin: barras[Math.max(a, b)]!.fin });
+
+export const enSeccion = (segundo: number, { inicio, fin }: Seccion) => (segundo < fin ? segundo : inicio + ((segundo - inicio) % (fin - inicio)));
+
+export const desdeEn = (segundo: number, { inicio, fin }: Seccion) => (segundo >= inicio - 1e-6 && segundo < fin - 0.05 ? segundo : inicio);

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { clicsDe, clicsEnBucle, marcaDeEditor, tira, unidades, conCola } from './cancion';
+import { clicsDe, clicsEnBucle, marcaDeEditor, tira, unidades, conCola, desdeEn, enSeccion, tramoDe } from './cancion';
 
 test('la canción se mide en compases de su largo, o en segundos sin BPM', () => {
   expect(unidades({ general: '3/4' }, 120, 3).map(u => [u.inicio, u.fin])).toEqual([[0, 1.5], [1.5, 3]]);
@@ -31,4 +31,24 @@ test('en el bucle, lo que sigue sonando al final continúa en la vuelta siguient
   expect([...conCola(new Float32Array([1, 0, 0, 0.5]), 3)]).toEqual([1, 0, 0, 1.5, 0, 0]);
   // Una cola más larga que la vuelta da más de una.
   expect([...conCola(new Float32Array([0, 0, 0.5, 0.25, 0.125]), 2)]).toEqual([0, 0, 0.625, 0.25]);
+});
+
+test('la sección va de un compás a otro en cualquier orden', () => {
+  const barras = [{ inicio: 0, fin: 2 }, { inicio: 2, fin: 4 }, { inicio: 4, fin: 6 }];
+  expect(tramoDe(barras, 2, 1)).toEqual({ inicio: 2, fin: 6 });
+  expect(tramoDe(barras, 0, 0)).toEqual({ inicio: 0, fin: 2 });
+});
+
+test('dentro de la sección la posición da vueltas', () => {
+  const s = { inicio: 2, fin: 6 };
+  expect(enSeccion(3, s)).toBe(3);
+  expect(enSeccion(6, s)).toBe(2);
+  expect(enSeccion(11, s)).toBe(3);
+});
+
+test('fuera de la sección se empieza por su inicio', () => {
+  const s = { inicio: 2, fin: 6 };
+  expect(desdeEn(3, s)).toBe(3);
+  expect(desdeEn(0, s)).toBe(2);
+  expect(desdeEn(6, s)).toBe(2);
 });

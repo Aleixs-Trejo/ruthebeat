@@ -26,6 +26,15 @@ export const ahora = () => {
 
 export const cargarAudio = async (archivo: Blob) => Tone.getContext().decodeAudioData(await archivo.arrayBuffer());
 
+// Un bucle no puede terminar después del audio: se completa con silencio.
+export const alargar = (buffer: AudioBuffer, segundos: number) => {
+  const largo = Math.round(segundos * buffer.sampleRate);
+  if (largo <= buffer.length) return buffer;
+  const nuevo = Tone.getContext().createBuffer(buffer.numberOfChannels, largo, buffer.sampleRate);
+  for (let i = 0; i < buffer.numberOfChannels; i++) nuevo.getChannelData(i).set(buffer.getChannelData(i));
+  return nuevo;
+};
+
 // Devuelve cómo detenerla.
 export const sonarPista = (buffer: AudioBuffer, desde: number, { inicio, fin }: Tramo, repite: boolean, cuando: number, alTerminar: () => void) => {
   const fuente = Tone.getContext().createBufferSource();
