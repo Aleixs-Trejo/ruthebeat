@@ -2,7 +2,7 @@ import { confirmar } from '../stores/confirmacion';
 import { useStore } from '@nanostores/preact';
 import { Download, FolderOpen, Plus, Trash, Upload } from 'lucide-preact';
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { abrirArchivo, pendienteDeRespaldo, respaldar } from '../stores/archivo';
+import { abrirArchivo, crearEjemplo, pendienteDeRespaldo, respaldar } from '../stores/archivo';
 import { $ocupado, $proyectos, borrarProyecto, crearProyecto, rutaEstudio } from '../stores/estudio';
 import { BOTON, BOTON_ICONO } from './estilos';
 
@@ -62,7 +62,14 @@ export const ListaProyectos = () => {
           if (elegido) void abrirArchivo(elegido);
         }}
       />
-      {proyectos?.length === 0 && <p class="text-center text-sm text-white/70">Aún no tienes proyectos.</p>}
+      {proyectos?.length === 0 && (
+        <div class="flex flex-col items-center gap-2 text-center text-sm text-white/70">
+          <p>Aún no tienes proyectos. Crea uno arriba o escucha primero uno ya armado.</p>
+          <button type="button" class={`${BOTON} bg-ambar text-fondo`} disabled={ocupado} onClick={() => void crearEjemplo()}>
+            Crear proyecto de ejemplo
+          </button>
+        </div>
+      )}
       <ul class="flex flex-col gap-2">
         {proyectos?.map(p => (
           <li key={p.id} class="flex items-center gap-2 rounded-lg border border-black bg-panel p-2">

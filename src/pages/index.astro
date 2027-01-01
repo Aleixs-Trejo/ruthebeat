@@ -6,8 +6,8 @@ import drumsImg from '../assets/drums-home.webp';
 
 const base = import.meta.env.BASE_URL;
 const instrumentos = [
-  { href: `${base}keyboard/`, img: keyboardImg, titulo: 'Teclado', color: 'bg-rosa' },
-  { href: `${base}drums/`, img: drumsImg, titulo: 'Batería', color: 'bg-ambar' },
+  { href: `${base}keyboard/`, img: keyboardImg, titulo: 'Teclado', color: 'bg-rosa', nota: 'Toca melodías y acordes con varios instrumentos.' },
+  { href: `${base}drums/`, img: drumsImg, titulo: 'Batería', color: 'bg-ambar', nota: 'Marca el ritmo con el teclado, el ratón o el dedo.' },
 ];
 ---
 
@@ -26,6 +26,7 @@ const instrumentos = [
       </p>
     </header>
     <main>
+    <p class="mb-4 text-center text-sm text-white/70">Empieza tocando un instrumento. Cuando quieras armar una canción, entra al Estudio.</p>
     <ul class="grid gap-6 sm:grid-cols-2">
       {instrumentos.map(instrumento => (
         <li class="flex">
@@ -35,7 +36,7 @@ const instrumentos = [
     </ul>
       <a href={`${base}studio/`} class="mt-6 flex flex-col items-center gap-1 rounded-xl border border-black bg-turquesa p-4 text-center text-fondo">
         <span class="text-2xl font-bold">Estudio</span>
-        <span class="text-sm">Junta varias pistas y arma tu canción</span>
+        <span class="text-sm">Escribe o graba batería, bajo y teclado, y júntalos en una canción</span>
       </a>
     </main>
     <footer class="text-center text-xs text-white/60">

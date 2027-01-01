@@ -2,6 +2,7 @@
 import { aWav, canalesDe } from '../audio/proyecto';
 import { cargarAudio } from '../audio/pista';
 import { generar } from '../audio/render';
+import { proyectoDeEjemplo } from '../lib/ejemplo';
 import { desempaquetar, empaquetar, type AudioGuardado } from '../lib/archivo';
 import { descargar } from '../lib/descarga';
 import { limpiarNombre } from '../lib/grabacion';
@@ -107,6 +108,19 @@ const restaurar = async (leido: Leido, proyecto: Proyecto) => {
     audios.push({ id, audio });
   }
   await importar({ ...proyecto, pistas }, audios);
+};
+
+export const crearEjemplo = async () => {
+  if ($ocupado.get()) return;
+  $ocupado.set(true);
+  const proyecto = proyectoDeEjemplo();
+  try {
+    await restaurar({ proyecto, audios: [] }, proyecto);
+    location.assign(rutaEstudio(proyecto.id));
+  } catch {
+    avisar('No se pudo crear el ejemplo.');
+    $ocupado.set(false);
+  }
 };
 
 // null: no hay que traerlo.
