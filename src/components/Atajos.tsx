@@ -8,6 +8,8 @@ const ATAJOS = [
   ['Ctrl + C / X / V', 'Copiar, cortar y pegar'],
   ['Ctrl + B', 'Duplicar a continuación'],
   ['Supr', 'Borrar la selección'],
+  ['Flechas, Inicio, Fin', 'Moverse por la cuadrícula'],
+  ['Enter', 'Poner o quitar la nota'],
   ['Clic derecho', 'Borrar una nota'],
   ['Shift + flecha derecha', 'Alargar una nota'],
   ['Ctrl + Z / Y', 'Deshacer y rehacer'],

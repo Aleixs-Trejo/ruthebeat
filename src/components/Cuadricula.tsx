@@ -134,10 +134,12 @@ class FilaCasillas extends Component<PropsFila> {
                       type="button"
                       data-paso={paso}
                       data-fila={numero}
+                      // Solo una casilla entra en el orden de Tab (se marca aparte); dentro se va con flechas.
+                      tabIndex={-1}
                       aria-pressed={!!casilla}
                       aria-label={`${fila.nombre}, compás ${t.compas + 1}, ${lugar}${golpe < 0.5 ? ', fantasma' : golpe < 1 ? ', suave' : golpe > 1 ? ', acento' : ''}${casilla?.flame ? ', flame' : ''}${casilla?.redoble ? `, redoble${casilla.redoble === true ? '' : casilla.redoble === 'cerrado' ? ' cerrado' : ` de ${casilla.redoble.golpes} golpes`}` : ''}`}
                       // Sobre una nota, arrastrar de lado la alarga; en el resto, desplaza la tira.
-                      class={`h-8 min-w-0 flex-1 cursor-pointer rounded border border-black select-none ${fondo} ${sigue ? '-ml-0.5 rounded-l-none border-l-0' : ''} ${toque} ${previo} ${repetida} ${apagada} ${enSombra ? 'ring-2 ring-turquesa ring-inset' : ''}`}
+                      class={`h-8 min-w-0 flex-1 scroll-mt-10 scroll-ml-24 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white rounded border border-black select-none ${fondo} ${sigue ? '-ml-0.5 rounded-l-none border-l-0' : ''} ${toque} ${previo} ${repetida} ${apagada} ${enSombra ? 'ring-2 ring-turquesa ring-inset' : ''}`}
                       onPointerDown={e => acciones.current.abajo(e, fila, paso)}
                       onPointerMove={e => acciones.current.mover(e)}
                       onPointerUp={() => acciones.current.soltar()}
@@ -163,6 +165,15 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
   const arrastrado = useRef(false);
   // El recuadro libre, como el del escritorio: se mueve sin volver a dibujar la cuadrícula.
   const lazo = useRef<HTMLDivElement>(null);
+  // La casilla a la que vuelve Tab.
+  const foco = useRef('');
+  useEffect(() => {
+    const cuadro = marco.current!;
+    const destino = cuadro.querySelector<HTMLElement>(foco.current || 'button[data-paso]') ?? cuadro.querySelector<HTMLElement>('button[data-paso]');
+    const antes = cuadro.querySelector<HTMLElement>('button[data-paso][tabindex="0"]');
+    if (antes && antes !== destino) antes.tabIndex = -1;
+    if (destino) destino.tabIndex = 0;
+  });
   const origenLazo = useRef({ x: 0, y: 0 });
   const puntero = useRef('mouse');
   const conSombra = useRef(false);
@@ -420,8 +431,31 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
     },
   };
 
+  const casillaDe = (fila: number | string, paso: number | string) => `button[data-fila="${fila}"][data-paso="${paso}"]`;
+
+  const enfocar = (e: FocusEvent) => {
+    const { fila, paso } = (e.target as HTMLElement).dataset;
+    if (fila === undefined || paso === undefined) return;
+    foco.current = casillaDe(fila, paso);
+    const antes = marco.current!.querySelector<HTMLElement>('button[data-paso][tabindex="0"]');
+    if (antes) antes.tabIndex = -1;
+    (e.target as HTMLElement).tabIndex = 0;
+  };
+
+  const recorrer = (e: KeyboardEvent) => {
+    const { fila, paso } = (e.target as HTMLElement).dataset;
+    if (fila === undefined || paso === undefined || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    const i = filas.findIndex(f => filaDe(f) === Number(fila));
+    const j = celdas.findIndex(x => x.paso === Number(paso));
+    const destino = { ArrowUp: [i - 1, j], ArrowDown: [i + 1, j], ArrowLeft: [i, j - 1], ArrowRight: [i, j + 1], Home: [i, 0], End: [i, celdas.length - 1] }[e.key];
+    if (!destino) return;
+    e.preventDefault();
+    const [a, b] = destino as [number, number];
+    if (filas[a] && celdas[b]) marco.current!.querySelector<HTMLElement>(casillaDe(filaDe(filas[a]), celdas[b].paso))?.focus();
+  };
+
   return (
-    <div ref={marco} class="overflow-x-auto pb-2 corto:min-h-32 corto:flex-1 corto:overflow-y-auto corto:pb-0" role="group" aria-label="Cuadrícula">
+    <div ref={marco} onFocusCapture={enfocar} onKeyDown={recorrer} class="overflow-x-auto pb-2 corto:min-h-32 corto:flex-1 corto:overflow-y-auto corto:pb-0" role="group" aria-label="Cuadrícula">
       <div
         class="relative flex w-max min-w-full flex-col gap-0.5 overflow-x-clip"
         onPointerDownCapture={empezar}
