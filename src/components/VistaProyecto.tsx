@@ -274,7 +274,7 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
       </>
       )}
       </Pestanas>
-      <p aria-live="polite" class={ocupado ? 'text-center text-sm text-ambar' : 'sr-only'}>{ocupado ? 'Preparando…' : ''}</p>
+      <p aria-live="polite" class={ocupado ? 'sticky bottom-2 z-20 mx-auto rounded-md border border-black bg-panel px-4 py-2 text-sm font-bold text-ambar' : 'sr-only'}>{ocupado ? 'Preparando audio…' : ''}</p>
     </fieldset>
       {editando && <EditorPista key={editando.pista.id} {...editando} bpm={proyecto.bpm ?? 120} swing={proyecto.swing ?? 0} alCerrar={() => setEditando(null)} />}
     </>

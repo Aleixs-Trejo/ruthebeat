@@ -1,4 +1,4 @@
-import { ChevronsRight, Eraser, Hand, LocateFixed, Metronome, Minus, Music, Ruler, SlidersHorizontal, Pause, Play, Plus, Redo2, Repeat, Settings2, Undo2 } from 'lucide-preact';
+import { ChevronsRight, Eraser, Hand, LoaderCircle, LocateFixed, Metronome, Minus, Music, Ruler, SlidersHorizontal, Pause, Play, Plus, Redo2, Repeat, Settings2, Undo2 } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { activarAudio } from '../audio/motor';
 import { cargarMuestras, fijarKit, tocar } from '../audio/bateria';
@@ -64,6 +64,8 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     return primera ? Math.min(7, Math.max(1, Math.floor(primera / 12) - 1)) : octavaDe(inicial.instrumento);
   });
   const [escuchando, setEscuchando] = useState(false);
+  // En pistas largas el audio nuevo tarda: se avisa en el mismo botón.
+  const [generando, setGenerando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const dialogo = useRef<HTMLDialogElement>(null);
   // casillas: el largo del bucle que suena.
@@ -152,6 +154,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     const clave = [secuencia, borrador.efectos, borrador.instrumento, borrador.kit];
     const listo = generado.current?.clave.every((v, i) => v === clave[i]) ? generado.current.bucle : undefined;
     let vigente = true;
+    setGenerando(!listo);
     const espera = setTimeout(
       async () => {
         try {
@@ -162,6 +165,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
           callar();
           sonando.current = { ...sonarDesde(bucle, (cabeza.current % casillas) / casillas), casillas };
           setPosicion(() => sonando.current!.posicion);
+          setGenerando(false);
         } catch {
           if (!vigente) return;
           pausar();
@@ -368,9 +372,9 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
 
         <div class="sticky -top-3 z-30 flex flex-wrap justify-between gap-2 bg-panel py-2 corto:-top-1 corto:py-1 [@media(min-height:500px)]:-top-6">
           <div class="flex flex-wrap gap-2">
-            <button type="button" class={`${BOTON} bg-turquesa text-fondo`} title="Barra espaciadora" onClick={alternarEscucha}>
-              {escuchando ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}
-              {escuchando ? 'Pausar' : 'Escuchar'}
+            <button type="button" class={`${BOTON} min-w-36 bg-turquesa text-fondo`} title="Barra espaciadora" onClick={alternarEscucha}>
+              {!escuchando ? <Play aria-hidden="true" size={18} /> : generando ? <LoaderCircle aria-hidden="true" size={18} class="animate-spin motion-reduce:animate-none" /> : <Pause aria-hidden="true" size={18} />}
+              {!escuchando ? 'Escuchar' : generando ? 'Generando…' : 'Pausar'}
             </button>
             <button
               type="button"
