@@ -1,9 +1,9 @@
 import { detectarFrecuencia } from '../lib/afinador';
+import { pedirMicrofono } from './microfono';
 
 // Escucha el micrófono y avisa la altura unas diez veces por segundo. Devuelve cómo apagarlo.
 export const escuchar = async (alOir: (hz: number | null) => void) => {
-  // Los filtros de llamadas deforman un instrumento.
-  const flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const flujo = await pedirMicrofono();
   const contexto = new AudioContext();
   const analizador = contexto.createAnalyser();
   analizador.fftSize = 4096;

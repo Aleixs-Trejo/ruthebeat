@@ -13,6 +13,7 @@ import { AlSoltar } from './AlSoltar';
 import { BOTON, BOTON_ICONO } from './estilos';
 import { EditorPista } from './EditorPista';
 import { FilaPista } from './FilaPista';
+import { GrabarMicrofono } from './GrabarMicrofono';
 import { Medidor } from './Medidor';
 import { Onda } from './Onda';
 import { Pestanas } from './Pestanas';
@@ -213,6 +214,7 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
         {grabar('drums', Drum, 'Batería')}
         {!llena && (
           <>
+            <GrabarMicrofono ocupado={ocupado} />
             <button type="button" class={`${BOTON} bg-ambar text-fondo`} disabled={ocupado} onClick={() => archivo.current!.click()}>
               <Upload aria-hidden="true" size={18} />
               Archivo

@@ -209,7 +209,7 @@ export const borrarPista = (id: string) =>
     await refrescar((await obtener(proyecto.id))!);
   });
 
-export const cargarArchivo = async (archivo: File) => {
+export const cargarArchivo = async (archivo: File, desfase = 0) => {
   const proyecto = $proyecto.get()!;
   if (proyecto.pistas.length >= PISTAS_MAXIMAS) return avisar(`El proyecto admite ${PISTAS_MAXIMAS} pistas.`);
   if (archivo.size > TAMANO_MAXIMO) return avisar('El archivo es demasiado grande (máximo 200 MB).');
@@ -225,7 +225,7 @@ export const cargarArchivo = async (archivo: File) => {
   else if (buffer && buffer.duration < 1) avisar('La pista es demasiado corta.');
   else if (buffer) {
     const audio = aWav(canalesDe(buffer), buffer.sampleRate);
-    const pista: Pista = { id: crypto.randomUUID(), nombre: archivo.name.slice(0, 40), origen: 'archivo', volumen: 80, silenciada: false, sola: false, desfase: 0 };
+    const pista: Pista = { id: crypto.randomUUID(), nombre: archivo.name.slice(0, 40), origen: 'archivo', volumen: 80, silenciada: false, sola: false, desfase };
     await intentar(async () => {
       if (!(await guardarPista(proyecto.id, pista, audio))) throw new Error();
       await refrescar((await obtener(proyecto.id))!);
