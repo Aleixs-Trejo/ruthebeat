@@ -467,6 +467,15 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
                     </button>
                   )}
                 </div>
+                <button
+                  type="button"
+                  class={`${BOTON} ${secuencia.humanizar ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
+                  aria-pressed={!!secuencia.humanizar}
+                  title="Toda la pista suena menos mecánica: tiempo y fuerza varían apenas"
+                  onClick={() => cambiar({ secuencia: { ...secuencia, humanizar: secuencia.humanizar ? undefined : true } })}
+                >
+                  Humanizar
+                </button>
                 {!bateria && (
                   <div class="flex items-center gap-2">
                     <button type="button" class={flecha} aria-label="Bajar octava" disabled={octava <= 1} onClick={() => setOctava(octava - 1)}>

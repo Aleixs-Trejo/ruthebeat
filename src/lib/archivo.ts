@@ -78,6 +78,7 @@ const leerNota = (n: any) =>
     midi: siHay(n.midi, midi),
     pieza: siHay(n.pieza, v => uno(v, piezas)),
     fuerza: siHay(n.fuerza, v => numero(v, 0, 2)),
+    matiz: siHay(n.matiz, v => numero(v, 0, 2)),
   });
 
 const idsDeCompas = COMPASES.map(c => c.id);
@@ -111,6 +112,7 @@ const leerSecuencia = (s: any): Secuencia => {
     partes,
     compases,
     compas,
+    humanizar: siHay(s.humanizar, v => uno(v, [true] as const)),
     divisiones: siHay(s.divisiones, v => leerDivisiones(v, barras.flatMap(b => b.tiempos).length)),
     casillas: lista(s.casillas, NOTAS_MAXIMAS).map(c =>
       limpio({

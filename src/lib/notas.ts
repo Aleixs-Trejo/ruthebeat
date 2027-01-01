@@ -7,6 +7,8 @@ export interface Nota {
   midi?: number;
   pieza?: IdPieza;
   fuerza?: number;
+  // Variación de volumen sobre la fuerza, al humanizar.
+  matiz?: number;
 }
 
 // Líneas por tiempo: negras, corcheas y semicorcheas.

@@ -33,6 +33,8 @@ export interface Secuencia {
   divisiones?: Record<number, 3 | 6>;
   // Copia del compás del proyecto; sin ella, 4/4.
   compas?: Mapa;
+  // Variar apenas tiempo y fuerza al sonar; las casillas no cambian.
+  humanizar?: true;
 }
 
 type Lugar = Omit<Casilla, 'largo'>;
@@ -207,6 +209,14 @@ export const conSwing = (casilla: number, swing: number) => {
 // Cuánto antes suena el golpe suave del flame, y con qué parte de la fuerza.
 const FLAME = { antes: 0.03, fuerza: 0.4 };
 
+const HUMANO = { segundos: 0.012, fuerza: 0.15 };
+
+// Entre -1 y 1, y siempre el mismo para los mismos datos: el audio no cambia al regenerarlo.
+const azar = (paso: number, sal: number) => {
+  const x = Math.sin((paso + 1) * 12.9898 + sal * 78.233) * 43758.5453;
+  return (x - Math.floor(x)) * 2 - 1;
+};
+
 export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number, swing = 0) => {
   const parte = duracionDeParte(bpm);
   // El swing solo mueve los tiempos en semicorcheas.
@@ -224,8 +234,12 @@ export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number
     .sort((a, b) => a.paso - b.paso)
     .flatMap((c): Nota | Nota[] => {
       const inicio = sonarEn(c.paso);
+      // El tiempo depende solo del paso: lo simultáneo sigue junto y el orden no se invierte.
+      const desvio = s.humanizar ? azar(c.paso, 0) * HUMANO.segundos : 0;
+      const fila = c.pieza ? PIEZAS.findIndex(x => x.id === c.pieza) : c.midi!;
+      const matiz = s.humanizar ? { matiz: 1 + azar(c.paso, fila + 1) * HUMANO.fuerza } : {};
       if (origen === 'bateria') {
-        const golpe = { inicio: inicio * parte, duracion: 0, pieza: c.pieza, fuerza: FUERZAS.some(f => f.valor === c.fuerza) ? c.fuerza! : 1 };
+        const golpe = { inicio: Math.max(0, inicio * parte + desvio), duracion: 0, pieza: c.pieza, fuerza: FUERZAS.some(f => f.valor === c.fuerza) ? c.fuerza! : 1, ...matiz };
         if (!c.flame) return golpe;
         // En el primer tiempo no hay sitio antes: ahí se atrasa el principal.
         const previo = Math.max(0, golpe.inicio - FLAME.antes);
@@ -233,7 +247,7 @@ export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number
       }
       const fin = sonarEn(c.paso + Math.max(1, Math.min(c.largo, partesDe(s) - c.paso)));
       const fuerza = c.fuerza !== 1 && FUERZAS.some(f => f.valor === c.fuerza) ? { fuerza: c.fuerza } : {};
-      return { inicio: inicio * parte, duracion: (fin - inicio) * parte, midi: c.midi, ...fuerza };
+      return { inicio: Math.max(0, inicio * parte + desvio), duracion: (fin - inicio) * parte, midi: c.midi, ...fuerza, ...matiz };
     });
 };
 

@@ -116,3 +116,22 @@ test('copiar lleva las divisiones y acortar quita las que sobran', () => {
   expect(copia.divisiones).toEqual({ 1: 6, 5: 6 });
   expect(fijarCompases(copia, 1).divisiones).toEqual({ 1: 6 });
 });
+
+test('humanizar mueve apenas tiempo y fuerza, siempre igual', () => {
+  const casillas = [0, 3, 6, 9].flatMap(paso => [{ paso, largo: 3, pieza: 'bombo' as const }, { paso, largo: 3, pieza: 'hihat' as const }]);
+  const recta = { compases: 1, casillas, partes: 12 as const };
+  const derecha = notasDe(recta, 'bateria', 120);
+  const humana = notasDe({ ...recta, humanizar: true }, 'bateria', 120);
+  expect(humana).toEqual(notasDe({ ...recta, humanizar: true }, 'bateria', 120));
+  humana.forEach((n, i) => {
+    expect(Math.abs(n.inicio - derecha[i]!.inicio)).toBeLessThanOrEqual(0.012);
+    expect(n.inicio).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(n.matiz! - 1)).toBeLessThanOrEqual(0.15);
+    expect(n.fuerza).toBe(1);
+  });
+  expect(humana.some((n, i) => n.inicio !== derecha[i]!.inicio)).toBe(true);
+  expect(new Set(humana.map(n => n.matiz)).size).toBeGreaterThan(1);
+  // Lo que suena a la vez se mueve junto.
+  expect(humana[0]!.inicio).toBe(humana[1]!.inicio);
+  expect(derecha.every(n => n.matiz === undefined)).toBe(true);
+});
