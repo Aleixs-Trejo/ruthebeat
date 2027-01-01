@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { IdPieza } from '../lib/bateria';
 import { alargar, alternar, barras, casillaEn, celdasDe, COMPASES_MAXIMOS, divisionDe, partesDe, tiemposDe, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
 import { filaDe, frenar, quitar, type Portapapeles, type Recuadro } from '../lib/seleccion';
+import { camaraEn, type Vista } from '../lib/vista';
 
 export interface Fila {
   clave: string;
@@ -28,6 +29,9 @@ interface Props {
   // Mientras suena, por dónde va (de 0 a 1); parada, la línea queda en `marca`.
   posicion?: () => number;
   marca: number;
+  // Cómo acompaña la tira a la línea y, en continuo, dónde la deja (0 a 1).
+  vista: Vista;
+  fraccion: number;
   alBuscar: (marca: number) => void;
   // Con una división elegida, la regla cambia tiempos en vez de mover la línea.
   modo: Division | null;
@@ -144,7 +148,7 @@ class FilaCasillas extends Component<PropsFila> {
   }
 }
 
-export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, alCambiar, alPoner, posicion, marca, alBuscar, modo, alDividir, seleccion, seleccionando, pegando, alSeleccionar, alMover, alSoltarPegado }: Props) => {
+export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, alCambiar, alPoner, posicion, marca, vista, fraccion, alBuscar, modo, alDividir, seleccion, seleccionando, pegando, alSeleccionar, alMover, alSoltarPegado }: Props) => {
   const gesto = useRef<{ mueve: boolean; desde: Punto; hasta: Punto } | null>(null);
   const [trazo, setTrazo] = useState<{ mueve: boolean; desde: Punto; hasta: Punto } | null>(null);
   const [cursor, setCursor] = useState<Punto | null>(null);
@@ -219,12 +223,14 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, alCamb
       const x = marca.offsetLeft + marca.parentElement!.offsetLeft;
       // 96 px: el ancho de los nombres, fijos a la izquierda, y un respiro.
       // Con un arrastre o la sombra, mover la tira cambiaría la casilla bajo el puntero.
-      if (!enRegla.current && !gesto.current && !conSombra.current && (x < caja.scrollLeft + 80 || x > caja.scrollLeft + caja.clientWidth - 16)) caja.scrollLeft = x - 96;
+      const quieta = vista === 'libre' || enRegla.current || gesto.current || conSombra.current;
+      if (!quieta && vista === 'continuo') caja.scrollLeft = camaraEn(x, caja.clientWidth, fraccion);
+      else if (!quieta && (x < caja.scrollLeft + 80 || x > caja.scrollLeft + caja.clientWidth - 16)) caja.scrollLeft = x - 96;
       cuadro = requestAnimationFrame(avanzar);
     };
     avanzar();
     return () => cancelAnimationFrame(cuadro);
-  }, [posicion, marca, partes]);
+  }, [posicion, marca, partes, vista, fraccion]);
 
   const pulsar = (fila: Fila, paso: number) => {
     const lugar = { pieza: fila.pieza, midi: fila.midi, paso, ...(fuerza !== 1 && { fuerza }), ...(fila.pieza && flame && { flame }) };
@@ -408,7 +414,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, alCamb
   };
 
   return (
-    <div ref={marco} class="overflow-x-auto pb-2" role="group" aria-label="Cuadrícula">
+    <div ref={marco} class="overflow-x-auto pb-2 corto:min-h-32 corto:flex-1 corto:overflow-y-auto corto:pb-0" role="group" aria-label="Cuadrícula">
       <div
         class="relative flex w-max min-w-full flex-col gap-0.5 overflow-x-clip"
         onPointerDownCapture={empezar}
@@ -426,7 +432,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, alCamb
           aria-valuemax={celdas.length}
           aria-valuenow={actual + 1}
           aria-valuetext={`Compás ${compases.findLastIndex(b => b.inicio <= celdas[actual]!.paso) + 1}, tiempo ${compases.findLast(b => b.inicio <= celdas[actual]!.paso)!.tiempos.findLastIndex(t => t.inicio <= celdas[actual]!.paso) + 1}${modo ? '. Enter cambia la división' : ''}`}
-          class={`flex h-8 cursor-pointer touch-none items-center gap-0.5 text-xs text-white/70 select-none ${modo ? 'bg-turquesa/15' : ''}`}
+          class={`flex h-8 cursor-pointer touch-none items-center gap-0.5 text-xs text-white/70 select-none corto:sticky corto:top-0 corto:z-30 corto:shrink-0 ${modo ? 'bg-turquesa/15' : 'corto:bg-panel'}`}
           onPointerDown={e => {
             // Los primeros 80 px visibles son la columna fija: debajo hay tiempos que no se ven.
             if (e.clientX < marco.current!.getBoundingClientRect().left + 80) return;

@@ -2,7 +2,7 @@ import { atom } from 'nanostores';
 import { aplicarEfectos, atacar, fijarInstrumento, fijarVolumen, soltar } from '../audio/motor';
 import { CLAVE_EFECTOS, efectosIniciales, leerEfectos, type EstadoEfectos } from '../lib/efectos';
 import { AJUSTES_INICIALES, CLAVE_AJUSTES, leerAjustes, type Ajustes } from '../lib/ajustes';
-import { CLAVE_INSTRUMENTO, INSTRUMENTO_INICIAL, leerInstrumento, type IdInstrumento } from '../lib/instrumentos';
+import { CLAVE_INSTRUMENTO, INSTRUMENTO_INICIAL, leerInstrumento, octavaDe, type IdInstrumento } from '../lib/instrumentos';
 import { indiceDeDo, limitarInicio, limitarVisibles, nombreNota } from '../lib/piano';
 import { limitarOctava, OCTAVA_INICIAL } from '../lib/teclado';
 import { crearVoces } from '../lib/voces';
@@ -127,6 +127,8 @@ export const cambiarInstrumento = async (valor: string) => {
     if (!(await fijarInstrumento(id))) return;
     // Lo que sonaba con el anterior no recibiría su final.
     soltarTodo();
+    // Solo si el nuevo se escribe en otra octava: no mueve el teclado entre agudos.
+    if (octavaDe(id) !== octavaDe(sonando)) cambiarOctava(octavaDe(id));
     sonando = id;
     guardar(CLAVE_INSTRUMENTO, id);
   } catch {

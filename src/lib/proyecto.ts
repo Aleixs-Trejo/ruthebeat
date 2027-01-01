@@ -54,8 +54,9 @@ export const nuevoProyecto = (nombre: string, ahora: number): Proyecto => ({
 // Si algo pasa del tope, baja todo por igual en lugar de recortar.
 export const normalizar = (canales: Float32Array[]) => {
   let maximo = 1;
-  for (const canal of canales) for (const muestra of canal) maximo = Math.max(maximo, Math.abs(muestra));
-  if (maximo > 1) for (const canal of canales) canal.forEach((m, i) => (canal[i] = m / maximo));
+  // Con índices: son millones de muestras, y for...of o forEach tardan diez veces más.
+  for (const canal of canales) for (let i = 0; i < canal.length; i++) if (Math.abs(canal[i]!) > maximo) maximo = Math.abs(canal[i]!);
+  if (maximo > 1) for (const canal of canales) for (let i = 0; i < canal.length; i++) canal[i]! /= maximo;
   return canales;
 };
 

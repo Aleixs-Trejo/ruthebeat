@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Teléfono girado: poco alto. */
+@custom-variant corto (@media (orientation: landscape) and (max-height: 499px));
+
 @theme {
   --color-fondo: #15132b;
   --color-escenario: #2a0f2e;

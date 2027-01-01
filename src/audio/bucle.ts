@@ -10,12 +10,12 @@ import { ahora, fijarVolumenPista, puntoDePista, sonarPista } from './pista';
 import { enTurno, generar } from './render';
 
 // Genera el audio de la secuencia. Se guarda para pausar y saltar sin volver a generarlo.
-export const prepararBucle = async (pista: Pista, bpm: number, swing: number) => {
+export const prepararBucle = async (pista: Pista, bpm: number, swing: number, vigente?: () => boolean) => {
   await activarAudio();
   const secuencia = pista.secuencia!;
   const vuelta = duracionDe(secuencia, bpm);
   const notas = notasDe(secuencia, pista.origen as 'teclado' | 'bateria', bpm, swing);
-  const { canales, frecuencia } = await generar({ ...pista, notas }, bpm, vuelta);
+  const { canales, frecuencia } = await generar({ ...pista, notas }, bpm, vuelta, vigente);
   const largo = Math.round(vuelta * frecuencia);
   const dobles = normalizar(canales.map(canal => conCola(canal, largo)));
   const buffer = Tone.getContext().createBuffer(2, largo * 2, frecuencia);
