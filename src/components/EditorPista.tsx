@@ -10,6 +10,7 @@ import { efectosIniciales, type EstadoEfectos } from '../lib/efectos';
 import { crearHistorial, deshacer, iguales, registrar, rehacer } from '../lib/historial';
 import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento, octavaDe } from '../lib/instrumentos';
 import { patronesPara, ponerPatron, type Patron } from '../lib/patrones';
+import { ESCALAS, lugarEnEscala, type IdEscala } from '../lib/escalas';
 import { nombreNota } from '../lib/piano';
 import type { Pista } from '../lib/proyecto';
 import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, dividir, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia, type Casilla, type Division, type Secuencia, MEDIDA, type Medida } from '../lib/secuencia';
@@ -25,14 +26,14 @@ import { PanelEfectos } from './PanelEfectos';
 import { Pestanas } from './Pestanas';
 import { VentanaTramo } from './VentanaTramo';
 
-const filasDe = (bateria: boolean, octava: number, octavas: number): Fila[] =>
+const filasDe = (bateria: boolean, octava: number, octavas: number, tonica: number, escala: IdEscala | ''): Fila[] =>
   bateria
     ? PIEZAS.map(p => ({ clave: p.id, nombre: p.nombre, pieza: p.id }))
     : // De Si a Do: lo agudo arriba.
       Array.from({ length: 12 * octavas }, (_, i) => {
         const midi = (octava + octavas) * 12 + 11 - i;
         const nombre = nombreNota(midi);
-        return { clave: nombre, nombre, midi, oscura: nombre.includes('#') };
+        return { clave: nombre, nombre, midi, oscura: nombre.includes('#'), ...(escala && { escala: lugarEnEscala(midi, tonica, escala) }) };
       });
 
 // Lo copiado se conserva al abrir otra pista del mismo tipo.
@@ -65,6 +66,8 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     return primera ? Math.min(7, Math.max(1, Math.floor(primera / 12) - 1)) : octavaDe(inicial.instrumento);
   });
   const [octavas, setOctavas] = useState(1);
+  const [escala, setEscala] = useState<IdEscala | ''>('');
+  const [tonica, setTonica] = useState(0);
   // La de arriba no puede salirse del piano.
   const grave = Math.min(octava, 8 - octavas);
   const [escuchando, setEscuchando] = useState(false);
@@ -573,6 +576,19 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
                     <button type="button" class={`${BOTON} ${octavas === 2 ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`} aria-pressed={octavas === 2} onClick={() => setOctavas(3 - octavas)}>
                       2 octavas
                     </button>
+                    <select class={SELECTOR} aria-label="Escala" value={escala} onChange={e => setEscala(e.currentTarget.value as IdEscala | '')}>
+                      <option value="">Sin escala</option>
+                      {Object.entries(ESCALAS).map(([id, { nombre }]) => (
+                        <option key={id} value={id}>{nombre}</option>
+                      ))}
+                    </select>
+                    {escala && (
+                      <select class={SELECTOR} aria-label="Nota base de la escala" value={tonica} onChange={e => setTonica(Number(e.currentTarget.value))}>
+                        {Array.from({ length: 12 }, (_, i) => (
+                          <option key={i} value={i}>{nombreNota(60 + i).slice(0, -1)}</option>
+                        ))}
+                      </select>
+                    )}
                   </div>
                 )}
                 <button
@@ -730,7 +746,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
           vista={vista}
           fraccion={lugar / 100}
           alBuscar={buscar}
-          filas={filasDe(bateria, grave, octavas)}
+          filas={filasDe(bateria, grave, octavas, tonica, escala)}
           fuerza={fuerza}
           flame={flame}
           redoble={redoble ? tipoRedoble : undefined}

@@ -11,6 +11,7 @@ export interface Fila {
   pieza?: IdPieza;
   midi?: number;
   oscura?: boolean;
+  escala?: 'tonica' | 'dentro' | 'fuera';
 }
 
 // Cada tiempo, con sus 2 px de separación, ocupa en proporción a lo que dura.
@@ -101,7 +102,7 @@ class FilaCasillas extends Component<PropsFila> {
     const tiempos = barras(secuencia).flatMap((barra, compas) => barra.tiempos.map((t, k) => ({ ...t, compas, k, desde: barra.inicio })));
     return (
       <div class="flex items-center gap-0.5">
-        <span class={`sticky left-0 z-20 flex h-8 w-20 shrink-0 items-center truncate bg-panel text-xs font-bold ${fila.oscura ? 'text-white/60' : ''}`} title={fila.nombre}>{fila.nombre}</span>
+        <span class={`sticky left-0 z-20 flex h-8 w-20 shrink-0 items-center truncate bg-panel text-xs font-bold ${fila.escala === 'tonica' ? 'text-turquesa' : fila.escala === 'fuera' ? 'text-white/30' : fila.oscura ? 'text-white/60' : ''}`} title={fila.nombre}>{fila.nombre}</span>
         {tiempos.map((t, tiempo) => {
           const division = divisionDe(secuencia, tiempo);
           return (
@@ -124,6 +125,8 @@ class FilaCasillas extends Component<PropsFila> {
                   const repetida = casilla?.redoble ? `relative after:absolute after:bottom-1 after:rounded-full after:bg-white after:ring-1 after:ring-black ${barra}` : '';
                   const toque = elegida || (seleccionando && !seleccion.length) ? 'touch-none' : teclas && casilla ? 'touch-pan-y' : 'touch-manipulation';
                   const fondo = elegida ? 'bg-turquesa' : casilla ? (golpe < 0.5 ? 'bg-ambar/20' : golpe < 1 ? 'bg-ambar/45' : golpe > 1 ? 'bg-ambar shadow-[inset_0_0_0_3px_white]' : 'bg-ambar') : tiempo % 2 ? 'bg-tecla-oscura' : 'bg-fondo';
+                  // Fuera de la escala, las casillas vacías se apagan.
+                  const apagada = fila.escala === 'fuera' && !casilla && !elegida ? 'opacity-30' : '';
                   const lugar = division === 4 || t.largo !== 12 ? `casilla ${(paso - t.desde) / 3 + 1}` : `tiempo ${t.k + 1}, ${division === 3 ? 'tresillo' : 'seisillo'} ${i + 1}`;
                   return (
                     <button
@@ -134,7 +137,7 @@ class FilaCasillas extends Component<PropsFila> {
                       aria-pressed={!!casilla}
                       aria-label={`${fila.nombre}, compás ${t.compas + 1}, ${lugar}${golpe < 0.5 ? ', fantasma' : golpe < 1 ? ', suave' : golpe > 1 ? ', acento' : ''}${casilla?.flame ? ', flame' : ''}${casilla?.redoble ? `, redoble${casilla.redoble === true ? '' : casilla.redoble === 'cerrado' ? ' cerrado' : ` de ${casilla.redoble.golpes} golpes`}` : ''}`}
                       // Sobre una nota, arrastrar de lado la alarga; en el resto, desplaza la tira.
-                      class={`h-8 min-w-0 flex-1 cursor-pointer rounded border border-black select-none ${fondo} ${sigue ? '-ml-0.5 rounded-l-none border-l-0' : ''} ${toque} ${previo} ${repetida} ${enSombra ? 'ring-2 ring-turquesa ring-inset' : ''}`}
+                      class={`h-8 min-w-0 flex-1 cursor-pointer rounded border border-black select-none ${fondo} ${sigue ? '-ml-0.5 rounded-l-none border-l-0' : ''} ${toque} ${previo} ${repetida} ${apagada} ${enSombra ? 'ring-2 ring-turquesa ring-inset' : ''}`}
                       onPointerDown={e => acciones.current.abajo(e, fila, paso)}
                       onPointerMove={e => acciones.current.mover(e)}
                       onPointerUp={() => acciones.current.soltar()}
@@ -490,6 +493,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
                 secuencia.compases,
                 secuencia.divisiones,
                 secuencia.compas,
+                fila.escala,
                 sombra.filter(n => n.fila === filaDe(fila)),
                 recuadro && filaDe(fila) >= recuadro.filaDesde && filaDe(fila) <= recuadro.filaHasta && [recuadro.pasoDesde, recuadro.pasoHasta],
                 seleccionando,
