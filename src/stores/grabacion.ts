@@ -2,8 +2,9 @@ import { atom } from 'nanostores';
 import { detenerCaptura, prepararCaptura, type Audio } from '../audio/grabadora';
 import { activarAudio } from '../audio/motor';
 import { ahora, clic } from '../audio/pista';
+import { cuentaDe } from '../lib/compas';
 import { RECORTE_MINIMO } from '../lib/grabacion';
-import { $bpm, $pista, apagarMetronomoSuelto, arrancar, detenerPista, silenciar } from './pista';
+import { $bpm, $compas, $pista, apagarMetronomoSuelto, arrancar, detenerPista, silenciar } from './pista';
 import { pisarSustain, soltarTodo } from './teclado';
 import { avisar } from './toast';
 import { empezarRegistro, terminarRegistro } from './registro';
@@ -52,22 +53,21 @@ export const iniciarGrabacion = async () => {
   silenciar();
   cancelarPendientes();
   const propio = intento;
-  const bpm = $bpm.get();
-  const [pasos, paso] = bpm ? [4, 60 / bpm] : [3, 1];
+  const { entradas, duracion } = cuentaDe($compas.get(), $bpm.get());
   $segundos.set(0);
   $grabando.set(true);
-  $cuenta.set(pasos);
+  $cuenta.set(entradas.length);
   try {
     const [{ grabar, marcar }] = await Promise.all([prepararCaptura(!!$pista.get(), segundos => $segundos.set(segundos), detenerGrabacion), activarAudio()]);
     // Se canceló mientras se preparaba.
     if (propio !== intento) return void detenerCaptura();
 
     const comienzo = ahora() + 0.2;
-    const fin = comienzo + pasos * paso;
-    for (let i = 0; i < pasos; i++) {
-      pendientes.push(clic(comienzo + i * paso, i === 0));
-      luego(0.2 + i * paso, () => $cuenta.set(pasos - i));
-    }
+    const fin = comienzo + duracion;
+    entradas.forEach((en, i) => {
+      pendientes.push(clic(comienzo + en, i === 0));
+      luego(0.2 + en, () => $cuenta.set(entradas.length - i));
+    });
     marcar(fin);
     empezarRegistro(fin);
     arrancar(fin);

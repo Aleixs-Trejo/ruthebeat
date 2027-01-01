@@ -39,3 +39,10 @@ export const limpiarMapa = ({ general, cambios }: Mapa): Mapa | undefined => {
   if (!utiles.length) return general === '4/4' ? undefined : { general };
   return { general, cambios: Object.fromEntries(utiles) };
 };
+
+// La cuenta de entrada al grabar, en segundos; sin BPM, tres segundos sueltos.
+export const cuentaDe = (mapa: Mapa | undefined, bpm: number | null) => {
+  if (!bpm) return { entradas: [0, 1, 2], duracion: 3 };
+  const { largo, tiempos } = barrasDe(mapa, 1)[0]!;
+  return { entradas: tiempos.map(t => (t.inicio * 5) / bpm), duracion: (largo * 5) / bpm };
+};

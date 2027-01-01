@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { barrasDe, COMPASES, limpiarMapa } from './compas';
+import { barrasDe, COMPASES, cuentaDe, limpiarMapa } from './compas';
 import { alargar, alternar, celdasDe, conSwing, copiarCompases, dividir, duracionDe, fijarCompases, notasDe, reacomodar, secuenciaVacia } from './secuencia';
 
 const vacia = secuenciaVacia();
@@ -67,4 +67,14 @@ test('copiar una redonda a un compás corto avisa', () => {
   const base = reacomodar(fijarCompases(vacia, 2), { general: '4/4', cambios: { 1: '2/4' } }).secuencia;
   const redonda = alargar(alternar(base, { paso: 0, midi: 60 }), { paso: 0, midi: 60 }, 45);
   expect(copiarCompases(redonda, 1, 1, 1).recorta).toBe(true);
+});
+
+test('la cuenta de entrada es un compás como el primero', () => {
+  expect(cuentaDe(undefined, 120)).toEqual({ entradas: [0, 0.5, 1, 1.5], duracion: 2 });
+  expect(cuentaDe({ general: '4/4', cambios: { 0: '7/8' } }, 120)).toEqual({ entradas: [0, 0.5, 1], duracion: 1.75 });
+  expect(cuentaDe({ general: '6/8' }, 120)).toEqual({ entradas: [0, 0.75], duracion: 1.5 });
+});
+
+test('sin BPM la cuenta son 3 segundos', () => {
+  expect(cuentaDe({ general: '6/8' }, null)).toEqual({ entradas: [0, 1, 2], duracion: 3 });
 });
