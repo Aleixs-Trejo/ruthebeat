@@ -4,13 +4,16 @@ import { activarAudio, entradaDeEfectos } from './motor';
 
 const buffers = new Map<string, AudioBuffer>();
 
+const cargar = async (muestra: string) => {
+  const respuesta = await fetch(`${import.meta.env.BASE_URL}muestras/bateria/${muestra}.mp3`);
+  if (!respuesta.ok) throw new Error(muestra);
+  buffers.set(muestra, await Tone.getContext().decodeAudioData(await respuesta.arrayBuffer()));
+};
+
 export const cargarMuestras = () =>
   Promise.all(
-    [...new Set(PIEZAS.map(p => p.muestra))].map(async muestra => {
-      const respuesta = await fetch(`${import.meta.env.BASE_URL}muestras/bateria/${muestra}.mp3`);
-      if (!respuesta.ok) throw new Error(muestra);
-      buffers.set(muestra, await Tone.getContext().decodeAudioData(await respuesta.arrayBuffer()));
-    }),
+    // Las ya cargadas no se piden otra vez; una que falla se reintenta.
+    [...new Set(PIEZAS.map(p => p.muestra))].filter(m => !buffers.has(m)).map(muestra => cargar(muestra).catch(() => cargar(muestra))),
   );
 
 // Ruido que se apaga: sirve como respuesta de una sala.

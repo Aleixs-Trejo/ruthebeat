@@ -44,11 +44,14 @@ export const quitar = <T extends Secuencia>(s: T, notas: Casilla[]): T => ({ ...
 
 export const pegar = (s: Secuencia, p: Portapapeles, paso: number, fila: number, origen: 'teclado' | 'bateria') => {
   const limite = partesDe({ ...s, compases: COMPASES_MAXIMOS });
+  // Alguna nota se acortó en el tope de la pista más larga.
+  let recorta = false;
   const caben = p.notas.flatMap(({ dPaso, dFila, largo, fuerza }): Casilla[] => {
     const donde = paso + dPaso;
     const f = fila + dFila;
     const pieza = origen === 'bateria' ? PIEZAS[f]?.id : undefined;
     if (donde < 0 || donde >= limite || (origen === 'bateria' ? !pieza : !esDelPiano(-f))) return [];
+    recorta ||= !pieza && largo > limite - donde;
     return [{ paso: donde, largo: Math.min(largo, limite - donde), ...(pieza ? { pieza } : { midi: -f }), ...(fuerza && { fuerza }) }];
   });
   // Solo se alarga hasta donde empieza o termina lo pegado.
@@ -63,7 +66,7 @@ export const pegar = (s: Secuencia, p: Portapapeles, paso: number, fila: number,
     const corte = Math.min(...encima.map(n => n.paso));
     return corte > c.paso ? [{ ...c, largo: corte - c.paso }] : [];
   });
-  return { secuencia: { ...base, casillas: [...quedan, ...pegadas] }, pegadas, descarta: caben.length < p.notas.length, ajusta: pierde || altera };
+  return { secuencia: { ...base, casillas: [...quedan, ...pegadas] }, pegadas, descarta: caben.length < p.notas.length || recorta, pierde, ajusta: altera };
 };
 
 // Recorta un movimiento para que ninguna nota se salga. limite: la última parte posible.
@@ -75,4 +78,17 @@ export const frenar = (notas: Casilla[], dPaso: number, dFila: number, origen: '
     dPaso: entre(dPaso, -Math.min(...notas.map(c => c.paso)), limite - Math.max(...notas.map(c => c.paso + c.largo))),
     dFila: entre(dFila, primera - Math.min(...filas), ultima - Math.max(...filas)),
   };
+};
+
+// Devuelve las notas nuevas para que sigan elegidas.
+export const conFuerza = (s: Secuencia, elegidas: Casilla[], fuerza: number) => {
+  const notas: Casilla[] = [];
+  const casillas = s.casillas.map(c => {
+    if (!elegidas.includes(c)) return c;
+    const { fuerza: _, ...resto } = c;
+    const nueva = fuerza === 1 ? resto : { ...resto, fuerza };
+    notas.push(nueva);
+    return nueva;
+  });
+  return { secuencia: { ...s, casillas }, notas };
 };

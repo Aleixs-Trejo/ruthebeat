@@ -2,7 +2,7 @@ import { Component } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { IdPieza } from '../lib/bateria';
 import { alargar, alternar, barras, casillaEn, celdasDe, COMPASES_MAXIMOS, divisionDe, partesDe, tiemposDe, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
-import { filaDe, frenar, type Portapapeles, type Recuadro } from '../lib/seleccion';
+import { filaDe, frenar, quitar, type Portapapeles, type Recuadro } from '../lib/seleccion';
 
 export interface Fila {
   clave: string;
@@ -151,6 +151,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
   // El recuadro libre, como el del escritorio: se mueve sin volver a dibujar la cuadrícula.
   const lazo = useRef<HTMLDivElement>(null);
   const origenLazo = useRef({ x: 0, y: 0 });
+  const puntero = useRef('mouse');
   const conSombra = useRef(false);
   conSombra.current = !!pegando;
   // La nota que se está estirando, y cómo estaba todo antes de crearla.
@@ -247,6 +248,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
   };
   const empezar = (e: PointerEvent) => {
     arrastrado.current = false;
+    puntero.current = e.pointerType;
     const punto = puntoDe(e.target as Element);
     if (!punto || e.button !== 0) return;
     // Con la sombra, el clic suelta; no se ponen notas y el dedo sigue desplazando.
@@ -337,6 +339,15 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
   }, [!!trazo]);
 
   const movido = trazo?.mueve ? salto(trazo.desde, trazo.hasta) : undefined;
+  // Clic derecho borra, como en FL Studio. En táctil, mantener pulsado también lo dispara: no borra.
+  const menu = (e: MouseEvent) => {
+    const punto = puntoDe(e.target as Element);
+    if (!punto || puntero.current !== 'mouse' || e.ctrlKey) return;
+    e.preventDefault();
+    const nota = secuencia.casillas.find(c => filaDe(c) === punto.fila && c.paso <= punto.paso && punto.paso < c.paso + c.largo);
+    if (nota && !gesto.current && !pegando) alCambiar(quitar(secuencia, [nota]));
+  };
+
   const sombra: Sombra[] = pegando
     ? cursor
       ? pegando.notas.map(n => ({ paso: cursor.paso + n.dPaso, fila: cursor.fila + n.dFila, largo: n.largo }))
@@ -403,6 +414,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, alCambiar, al
         onPointerUp={terminar}
         onPointerCancel={dejar}
         onClickCapture={pulsarMarco}
+        onContextMenu={menu}
       >
         <div
           role="slider"

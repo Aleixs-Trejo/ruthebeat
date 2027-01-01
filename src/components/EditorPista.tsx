@@ -17,7 +17,7 @@ import { detener, guardarSecuencia } from '../stores/estudio';
 import { avisar } from '../stores/toast';
 import { Cuadricula, type Fila } from './Cuadricula';
 import { BOTON, BOTON_ICONO, VENTANA } from './estilos';
-import { abarcar, copiar, enRecuadro, filaDe, pegar, quitar, todo, type Portapapeles, type Recuadro } from '../lib/seleccion';
+import { abarcar, conFuerza, copiar, enRecuadro, filaDe, pegar, quitar, todo, type Portapapeles, type Recuadro } from '../lib/seleccion';
 import { PanelEfectos } from './PanelEfectos';
 import { VentanaTramo } from './VentanaTramo';
 
@@ -233,7 +233,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
   // Pega, deja elegido lo pegado y avisa lo que no quedó igual.
   const colocar = (sobre: Secuencia, que: Portapapeles, paso: number, fila: number) => {
     const hecho = pegar(sobre, que, paso, fila, origen);
-    const avisos = [hecho.descarta && 'Parte de lo pegado no cabía y se descartó.', hecho.ajusta && 'Algunas notas se ajustaron a la casilla más cercana.'].filter(Boolean);
+    const avisos = [hecho.descarta && 'Parte de lo pegado no cabía y se descartó.', hecho.pierde && 'Algunas notas caían en la misma casilla y se perdieron.', hecho.ajusta && 'Algunas notas se ajustaron a la casilla más cercana.'].filter(Boolean);
     if (avisos.length) avisar(avisos.join(' '));
     if (!hecho.pegadas.length) return;
     cambiar({ secuencia: hecho.secuencia });
@@ -249,6 +249,15 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     if (!seleccion.length) return;
     const { recuadro } = elegido!;
     colocar(quitar(secuencia, seleccion), copiar(seleccion, recuadro), recuadro.pasoDesde + dPaso, recuadro.filaDesde + dFila);
+  };
+
+  // La fuerza elegida vale para lo que se ponga y para lo ya seleccionado.
+  const elegirFuerza = (valor: number) => {
+    setFuerza(valor);
+    if (!seleccion.length) return;
+    const hecho = conFuerza(secuencia, seleccion, valor);
+    cambiar({ secuencia: hecho.secuencia });
+    setElegido({ recuadro: elegido!.recuadro, notas: hecho.notas });
   };
 
   // Escape: primero el pegado, luego la selección y recién después el editor.
@@ -341,7 +350,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
           {bateria && (
             <div role="group" aria-label="Fuerza de los golpes" class="flex gap-1">
               {FUERZAS.map(f => (
-                <button key={f.valor} type="button" class={`${BOTON} ${fuerza === f.valor ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`} aria-pressed={fuerza === f.valor} onClick={() => setFuerza(f.valor)}>
+                <button key={f.valor} type="button" class={`${BOTON} ${fuerza === f.valor ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`} aria-pressed={fuerza === f.valor} onClick={() => elegirFuerza(f.valor)}>
                   {f.nombre}
                 </button>
               ))}

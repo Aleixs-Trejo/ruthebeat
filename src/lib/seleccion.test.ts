@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { PIEZAS, type IdPieza } from './bateria';
-import { alargar, alternar, dividir, secuenciaVacia, type Secuencia } from './secuencia';
-import { abarcar, copiar, enRecuadro, filaDe, frenar, pegar, quitar, todo } from './seleccion';
+import { alargar, alternar, dividir, fijarCompases, secuenciaVacia, type Secuencia } from './secuencia';
+import { abarcar, conFuerza, copiar, enRecuadro, filaDe, frenar, pegar, quitar, todo } from './seleccion';
 
 const poner = (s: Secuencia, ...c: { paso: number; pieza?: IdPieza; midi?: number; fuerza?: number }[]) => c.reduce(alternar<Secuencia>, s);
 const caja = filaDe({ pieza: 'caja' });
@@ -80,4 +80,26 @@ test('al mover, la selección se frena en los bordes sin perder notas', () => {
   expect(frenar(s.casillas, 100, 100, 'bateria', 48)).toEqual({ dPaso: 39, dFila: PIEZAS.length - 1 - caja });
   const tecla = poner(secuenciaVacia(), { paso: 0, midi: 108 });
   expect(frenar(tecla.casillas, 3, -5, 'teclado', 48)).toEqual({ dPaso: 3, dFila: 0 });
+});
+
+test('avisa aparte si dos notas caen en la misma casilla', () => {
+  const s = poner(secuenciaVacia(), { paso: 0, pieza: 'caja' }, { paso: 3, pieza: 'caja' }, { paso: 6, pieza: 'caja' }, { paso: 9, pieza: 'caja' });
+  const p = pegar(dividir(s, 1, 1, 3).secuencia, copiar(s.casillas, r), 12, caja, 'bateria');
+  expect(p.pierde).toBe(true);
+});
+
+test('recortar una nota en el último compás cuenta como descarte', () => {
+  const larga = alargar(poner(secuenciaVacia(), { paso: 0, midi: 60 }), { paso: 0, midi: 60 }, 21);
+  expect(pegar(larga, copiar(larga.casillas, todo(larga)!), 64 * 48 - 12, -60, 'teclado').descarta).toBe(true);
+});
+
+test('agregar un compás conserva las mismas notas, así sigue la selección', () => {
+  expect(fijarCompases(base, 2).casillas[0]).toBe(base.casillas[0]!);
+});
+
+test('la fuerza se cambia en las notas elegidas y normal no guarda nada', () => {
+  const fuerte = conFuerza(base, base.casillas, 0.5);
+  expect(fuerte.notas.map(c => c.fuerza)).toEqual([0.5]);
+  expect(fuerte.secuencia.casillas).toEqual(fuerte.notas);
+  expect(conFuerza(fuerte.secuencia, fuerte.notas, 1).notas[0]).not.toHaveProperty('fuerza');
 });

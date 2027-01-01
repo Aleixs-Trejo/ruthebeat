@@ -189,7 +189,9 @@ export const fijarCompases = (s: Secuencia, compases: number): Secuencia => {
   const nuevos = limitarCompases(compases);
   const fin = finDeCompas(s, nuevos);
   const tiempos = tiemposDe({ ...s, compases: nuevos }).length;
-  const casillas = s.casillas.filter(c => c.paso < fin).map(c => ({ ...c, largo: Math.min(c.largo, fin - c.paso) }));
+  const casillas = s.casillas.filter(c => c.paso < fin)
+    // La que cabe entera se conserva tal cual: la selección la reconoce.
+    .map(c => (c.paso + c.largo > fin ? { ...c, largo: fin - c.paso } : c));
   return conDivisiones({ ...s, compases: nuevos, casillas }, Object.fromEntries(Object.entries(s.divisiones ?? {}).filter(([t]) => Number(t) < tiempos)));
 };
 
