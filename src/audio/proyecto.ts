@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { curvaDe } from '../lib/automacion';
 import { codificarWav } from '../lib/grabacion';
 import { audibles, mezclarPistas, type Proyecto } from '../lib/proyecto';
 import { leerAudio } from '../repositories/proyectos';
@@ -24,7 +25,12 @@ export const mezclaDe = (proyecto: Proyecto, buffers: Map<string, AudioBuffer>, 
   const suenan = audibles(proyecto.pistas).filter(p => !solo || p.id === solo);
   const contexto = Tone.getContext();
   const canales = mezclarPistas(
-    (completa ? proyecto.pistas : suenan).map(p => ({ canales: canalesDe(buffers.get(p.id)!), volumen: suenan.includes(p) ? (p.volumen * (proyecto.volumen ?? 100)) / 100 : 0, desfase: p.desfase, paneo: p.paneo })),
+    (completa ? proyecto.pistas : suenan).map(p => {
+      // La automatización va por compases: sin BPM no hay.
+      const curva = proyecto.bpm && p.puntos?.length ? curvaDe(p.puntos, proyecto.compas, proyecto.bpm, contexto.sampleRate) : undefined;
+      const volumen = suenan.includes(p) ? ((curva ? 100 : p.volumen) * (proyecto.volumen ?? 100)) / 100 : 0;
+      return { canales: canalesDe(buffers.get(p.id)!), volumen, desfase: p.desfase, paneo: p.paneo, curva };
+    }),
     contexto.sampleRate,
   );
   if (!canales) return null;

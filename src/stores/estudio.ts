@@ -155,7 +155,7 @@ const guardarCambio = (nuevo: Proyecto, hacer: () => Promise<boolean>, remezclar
 export const cambiarProyecto = (cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' | 'swing' | 'volumen' | 'compas' | 'partes'>>) => {
   const actual = $proyecto.get()!;
   // El nombre, el BPM, el swing, el compás y las partes no cambian lo que ya está generado.
-  return guardarCambio({ ...actual, ...cambio }, () => cambiarDatos(actual.id, cambio), cambio.volumen !== undefined);
+  return guardarCambio({ ...actual, ...cambio }, () => cambiarDatos(actual.id, cambio), cambio.volumen !== undefined || (('bpm' in cambio || 'compas' in cambio) && actual.pistas.some(p => p.puntos)));
 };
 
 export const cambiarPista = (id: string, cambio: Partial<Pista>) => {

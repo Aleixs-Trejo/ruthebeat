@@ -1,4 +1,5 @@
 // El archivo .ruthebeat: firma, largo de la cabecera, cabecera JSON y los audios seguidos.
+import { PUNTOS_MAXIMOS } from './automacion';
 import { KITS, PIEZAS } from './bateria';
 import { LARGO_NOMBRE, PARTES_MAXIMAS } from './secciones';
 import { barrasDe, COMPASES, type Mapa } from './compas';
@@ -156,6 +157,9 @@ const leerPista = (p: any): Pista =>
     efectos: siHay(p.efectos, v => (exigir(v && typeof v === 'object'), leerEfectos(JSON.stringify(v)))),
     paneo: siHay(p.paneo, v => numero(v, -100, 100)),
     secuencia: siHay(p.secuencia, leerSecuencia),
+    puntos: siHay(p.puntos, v =>
+      lista(v, PUNTOS_MAXIMOS).map((x: any) => ({ compas: numero(x?.compas, 0, 9999), volumen: numero(x.volumen, 0, 100), paneo: numero(x.paneo, -100, 100) })),
+    ),
   });
 
 const leerProyecto = (p: any): Proyecto => {

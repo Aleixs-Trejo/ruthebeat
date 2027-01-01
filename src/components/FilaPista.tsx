@@ -6,6 +6,7 @@ import type { Pista } from '../lib/proyecto';
 import { borrarPista, cambiarPista, duplicarPista, moverPista, regenerarPista } from '../stores/estudio';
 import { confirmar } from '../stores/confirmacion';
 import { AlSoltar } from './AlSoltar';
+import { Automatizar } from './Automatizar';
 import { BOTON, BOTON_ICONO } from './estilos';
 
 const SELECTOR = 'min-h-10 min-w-0 flex-1 cursor-pointer rounded-md border border-black bg-turquesa px-2 font-bold text-fondo disabled:opacity-40';
@@ -73,6 +74,7 @@ export const FilaPista = ({ pista, onda, bpm, ocupado, alEditar, primera, ultima
         <AlSoltar etiqueta="Volumen" valor={pista.volumen} minimo={0} maximo={100} paso={1} unidad="%" alAplicar={volumen => cambiarPista(pista.id, { volumen })} />
         <AlSoltar etiqueta="Paneo" valor={pista.paneo ?? 0} minimo={-100} maximo={100} paso={10} texto={v => (v ? `${v < 0 ? 'Izq.' : 'Der.'} ${Math.abs(v)}` : 'Centro')} alAplicar={paneo => cambiarPista(pista.id, { paneo })} />
         <AlSoltar escribible etiqueta="Entrada" valor={pista.desfase} minimo={-1000} maximo={1000} paso={5} unidad="ms" alAplicar={desfase => cambiarPista(pista.id, { desfase })} />
+        {bpm && <Automatizar pista={pista} />}
         {pista.notas && (
           <div class="mt-1 flex flex-wrap items-center gap-2 text-sm">
             {!pista.secuencia && (

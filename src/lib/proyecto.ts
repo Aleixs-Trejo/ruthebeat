@@ -1,3 +1,4 @@
+import type { Paso, Punto } from './automacion';
 import type { Kit } from './bateria';
 import type { Mapa } from './compas';
 import type { EstadoEfectos } from './efectos';
@@ -27,6 +28,8 @@ export interface Pista {
   efectos?: EstadoEfectos;
   // De -100 (izquierda) a 100 (derecha).
   paneo?: number;
+  // Automatización: si hay puntos, reemplazan al volumen y al paneo.
+  puntos?: Punto[];
   // Pista escrita en la cuadrícula: sus notas se derivan de aquí.
   secuencia?: Secuencia;
 }
@@ -96,18 +99,31 @@ export const audibles = <T extends Pick<Pista, 'silenciada' | 'sola'>>(pistas: T
   return pistas.filter(p => !p.silenciada && (!haySolas || p.sola));
 };
 
-export const mezclarPistas = (pistas: { canales: Float32Array[]; volumen: number; desfase: number; paneo?: number }[], frecuencia: number) => {
+export const mezclarPistas = (pistas: { canales: Float32Array[]; volumen: number; desfase: number; paneo?: number; curva?: Paso[] }[], frecuencia: number) => {
   if (!pistas.length) return null;
   const desfases = pistas.map(p => Math.round((p.desfase / 1000) * frecuencia));
   const largo = Math.max(1, ...pistas.map((p, i) => p.canales[0]!.length + desfases[i]!));
   const mezcla = [new Float32Array(largo), new Float32Array(largo)];
-  pistas.forEach(({ canales, volumen, paneo = 0 }, i) => {
+  pistas.forEach(({ canales, volumen, paneo = 0, curva }, i) => {
     mezcla.forEach((salida, c) => {
       const canal = canales[c] ?? canales[0]!;
       const desfase = desfases[i]!;
       // Balance: al llevarla a un lado, el otro baja.
-      const ganancia = (volumen / 100) * Math.min(1, c ? 1 + paneo / 100 : 1 - paneo / 100);
-      for (let n = Math.max(0, desfase); n < canal.length + desfase; n++) salida[n]! += canal[n - desfase]! * ganancia;
+      const lado = (p: number) => Math.min(1, c ? 1 + p / 100 : 1 - p / 100);
+      const fin = canal.length + desfase;
+      // La curva va en tiempos de la canción: no se mueve con el desfase de la pista.
+      const pasos = curva ?? [{ en: 0, volumen: 100, paneo }];
+      for (let k = -1; k < pasos.length; k++) {
+        const a = pasos[Math.max(0, k)]!;
+        const b = pasos[Math.min(pasos.length - 1, k + 1)]!;
+        const desde = Math.max(0, desfase, k < 0 ? 0 : a.en);
+        const hasta = Math.min(fin, k === pasos.length - 1 ? fin : b.en);
+        let ganancia = (volumen / 100) * (a.volumen / 100) * lado(a.paneo);
+        const final = (volumen / 100) * (b.volumen / 100) * lado(b.paneo);
+        const sube = b.en > a.en ? (final - ganancia) / (b.en - a.en) : 0;
+        ganancia += sube * Math.max(0, desde - a.en);
+        for (let n = desde; n < hasta; n++, ganancia += sube) salida[n]! += canal[n - desfase]! * ganancia;
+      }
     });
   });
   return limitar(mezcla, frecuencia);
