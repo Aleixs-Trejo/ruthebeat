@@ -5,6 +5,8 @@ export const INSTRUMENTOS = [
   { id: 'bajo', nombre: 'Bajo' },
   { id: 'piano-electrico', nombre: 'Piano eléctrico' },
   { id: 'organo', nombre: 'Órgano' },
+  { id: 'trompeta', nombre: 'Trompeta' },
+  { id: 'saxo', nombre: 'Saxo' },
   { id: 'lead', nombre: 'Lead' },
   { id: 'pad', nombre: 'Pad' },
   { id: 'ocho-bits', nombre: '8 bits' },

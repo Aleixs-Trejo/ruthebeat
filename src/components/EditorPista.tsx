@@ -1,4 +1,4 @@
-import { ChevronsRight, Eraser, Hand, LoaderCircle, LocateFixed, Metronome, Minus, Music, Ruler, SlidersHorizontal, Pause, Play, Plus, Redo2, Repeat, Settings2, Undo2 } from 'lucide-preact';
+import { ChevronsRight, Eraser, Hand, LoaderCircle, LocateFixed, Metronome, Minus, Music, ZoomIn, ZoomOut, Ruler, SlidersHorizontal, Pause, Play, Plus, Redo2, Repeat, Settings2, Undo2 } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { activarAudio } from '../audio/motor';
 import { cargarMuestras, fijarKit, tocar } from '../audio/bateria';
@@ -10,6 +10,7 @@ import { efectosIniciales, type EstadoEfectos } from '../lib/efectos';
 import { crearHistorial, deshacer, iguales, registrar, rehacer } from '../lib/historial';
 import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento, octavaDe } from '../lib/instrumentos';
 import { patronesPara, ponerPatron, type Patron } from '../lib/patrones';
+import { ACORDES, type IdAcorde } from '../lib/acordes';
 import { ESCALAS, lugarEnEscala, type IdEscala } from '../lib/escalas';
 import { nombreNota } from '../lib/piano';
 import type { Pista } from '../lib/proyecto';
@@ -52,6 +53,8 @@ const PESTANAS = [
   { id: 'sonido' as const, nombre: 'Sonido', Icono: SlidersHorizontal },
 ];
 
+const ZOOMS = [0.5, 0.75, 1, 1.5, 2];
+
 const SELECTOR = 'min-h-10 min-w-0 cursor-pointer rounded-md border border-black bg-turquesa px-2 font-bold text-fondo';
 
 // La pista llega sin guardar si es nueva: solo existe al pulsar Guardar.
@@ -92,6 +95,8 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
   const [medida, setMedida] = useState<Medida>({ golpes: 3, acento: 50 });
   const [metronomo, setMetronomo] = useState(false);
   const [vista, setVista] = useState<Vista>('saltos');
+  const [zoom, setZoom] = useState(ZOOMS.indexOf(1));
+  const [acorde, setAcorde] = useState<IdAcorde | ''>('');
   // En seguimiento continuo: 0 deja la línea a la izquierda y 100 a la derecha.
   const [lugar, setLugar] = useState(50);
   const [modo, setModo] = useState<Division | null>(null);
@@ -582,6 +587,12 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
                         <option key={id} value={id}>{nombre}</option>
                       ))}
                     </select>
+                    <select class={SELECTOR} aria-label="Acorde" value={acorde} onChange={e => setAcorde(e.currentTarget.value as IdAcorde | '')}>
+                      <option value="">Nota sola</option>
+                      {Object.entries(ACORDES).map(([id, { nombre }]) => (
+                        <option key={id} value={id}>{nombre}</option>
+                      ))}
+                    </select>
                     {escala && (
                       <select class={SELECTOR} aria-label="Nota base de la escala" value={tonica} onChange={e => setTonica(Number(e.currentTarget.value))}>
                         {Array.from({ length: 12 }, (_, i) => (
@@ -591,6 +602,12 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
                     )}
                   </div>
                 )}
+                <button type="button" class={`${BOTON_ICONO} bg-fondo text-white disabled:opacity-40`} aria-label="Alejar la cuadrícula" title="Alejar" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>
+                  <ZoomOut aria-hidden="true" size={18} />
+                </button>
+                <button type="button" class={`${BOTON_ICONO} bg-fondo text-white disabled:opacity-40`} aria-label="Acercar la cuadrícula" title="Acercar" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}>
+                  <ZoomIn aria-hidden="true" size={18} />
+                </button>
                 <button
                   type="button"
                   class={`${BOTON} ${seleccionando ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`}
@@ -750,6 +767,8 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
           fuerza={fuerza}
           flame={flame}
           redoble={redoble ? tipoRedoble : undefined}
+          zoom={ZOOMS[zoom]!}
+          acorde={bateria ? '' : acorde}
           alCambiar={(nueva, sigue) => cambiar({ secuencia: nueva }, sigue)}
           alPoner={fila => {
             // Con el bucle sonando no hace falta la muestra suelta.

@@ -1,10 +1,12 @@
 import { useStore } from '@nanostores/preact';
-import { Infinity, RotateCw, Rows2, Square } from 'lucide-preact';
+import { Cable, Infinity, RotateCw, Rows2, Square } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { INSTRUMENTOS } from '../lib/instrumentos';
 import { esDelPiano, midiDe, VISIBLES_MAX } from '../lib/piano';
+import { leerMensaje } from '../lib/midiEntrada';
 import { interpretarTecla } from '../lib/teclado';
+import { avisar } from '../stores/toast';
 import { $ajustes, $cargando, $fallo, $instrumento, $octava, $sustain, alternarDobles, alternarSustain, cambiarInstrumento, cambiarOctava, cargarAjustes, levantar, pisarSustain, pulsar, soltarTodo } from '../stores/teclado';
 import { BOTON_ICONO } from './estilos';
 import { $toma } from '../stores/grabacion';
@@ -32,6 +34,43 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
     consulta.addEventListener('change', actualizar);
     return () => consulta.removeEventListener('change', actualizar);
   }, []);
+
+  // Teclado MIDI: el navegador pide permiso, así que se conecta solo al pulsar el botón.
+  const [hayMidi, setHayMidi] = useState(false);
+  const [midi, setMidi] = useState<MIDIAccess>();
+  useEffect(() => setHayMidi('requestMIDIAccess' in navigator), []);
+  useEffect(() => {
+    if (!midi) return;
+    const alLlegar = (e: MIDIMessageEvent) => {
+      const m = e.data && leerMensaje(e.data);
+      if (!m || $toma.get()) return;
+      if (m.tipo === 'pedal') pisarSustain(m.pisado);
+      else if (m.tipo === 'levantar') levantar(`midi-${m.midi}`);
+      else if (esDelPiano(m.midi)) pulsar(`midi-${m.midi}`, m.midi);
+    };
+    // También los que se enchufen después.
+    const oir = () => midi.inputs.forEach(entrada => (entrada.onmidimessage = alLlegar));
+    oir();
+    midi.onstatechange = () => {
+      soltarTodo();
+      oir();
+    };
+    return () => {
+      midi.onstatechange = null;
+      midi.inputs.forEach(entrada => (entrada.onmidimessage = null));
+      soltarTodo();
+    };
+  }, [midi]);
+
+  const conectarMidi = async () => {
+    try {
+      const acceso = await navigator.requestMIDIAccess();
+      setMidi(acceso);
+      avisar(acceso.inputs.size ? 'Teclado MIDI conectado.' : 'No hay ningún teclado MIDI: enchúfalo y empezará a sonar.');
+    } catch {
+      avisar('El navegador no dio permiso para usar MIDI.');
+    }
+  };
 
   useEffect(() => {
     cargarAjustes();
@@ -101,6 +140,11 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
         <button type="button" class={`${BOTON_ICONO} text-fondo ${sustain ? 'bg-turquesa' : 'bg-tecla-clara'}`} aria-label="Sustain" title="Sustain (barra espaciadora)" aria-pressed={sustain} onClick={alternarSustain}>
           <Infinity aria-hidden="true" size={20} />
         </button>
+        {hayMidi && (
+          <button type="button" class={`${BOTON_ICONO} text-fondo ${midi ? 'bg-turquesa' : 'bg-tecla-clara'}`} aria-label="Conectar teclado MIDI" title="Conectar teclado MIDI" aria-pressed={!!midi} onClick={conectarMidi}>
+            <Cable aria-hidden="true" size={20} />
+          </button>
+        )}
         <button type="button" class={`${BOTON_ICONO} bg-rosa text-fondo portrait:hidden`} aria-label={dobles ? 'Usar un teclado' : 'Usar dos teclados'} title={dobles ? 'Usar un teclado' : 'Usar dos teclados'} onClick={alternarDobles}>
           {dobles ? <Rows2 aria-hidden="true" size={20} /> : <Square aria-hidden="true" size={20} />}
         </button>

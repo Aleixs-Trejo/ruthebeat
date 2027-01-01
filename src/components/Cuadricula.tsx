@@ -2,6 +2,7 @@ import { Component } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { IdPieza } from '../lib/bateria';
 import { alargar, alternar, barras, casillaEn, celdasDe, COMPASES_MAXIMOS, divisionDe, partesDe, tiemposDe, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
+import { notasDeAcorde, type IdAcorde } from '../lib/acordes';
 import { filaDe, frenar, quitar, type Portapapeles, type Recuadro } from '../lib/seleccion';
 import { camaraEn, type Vista } from '../lib/vista';
 
@@ -25,6 +26,8 @@ interface Props {
   fuerza?: number;
   flame?: boolean;
   redoble?: Casilla['redoble'];
+  zoom: number;
+  acorde: IdAcorde | '';
   // sigue: el cambio es parte del mismo gesto que el anterior.
   alCambiar: (secuencia: Secuencia, sigue?: boolean) => void;
   alPoner: (fila: Fila) => void;
@@ -78,6 +81,7 @@ interface PropsFila {
   firma: string;
   // Ancho mínimo de cada tiempo, en píxeles.
   ancho: number;
+  baja: boolean;
   teclas: boolean;
   secuencia: Secuencia;
   acciones: { current: Acciones };
@@ -92,17 +96,17 @@ interface PropsFila {
 class FilaCasillas extends Component<PropsFila> {
   shouldComponentUpdate(ahora: PropsFila) {
     const antes = this.props;
-    return antes.firma !== ahora.firma || antes.ancho !== ahora.ancho || antes.fila.clave !== ahora.fila.clave;
+    return antes.firma !== ahora.firma || antes.ancho !== ahora.ancho || antes.baja !== ahora.baja || antes.fila.clave !== ahora.fila.clave;
   }
 
-  render({ fila, ancho, teclas, secuencia, acciones, seleccion, sombra, recuadro, seleccionando }: PropsFila) {
+  render({ fila, ancho, baja, teclas, secuencia, acciones, seleccion, sombra, recuadro, seleccionando }: PropsFila) {
     const numero = filaDe(fila);
     const celdas = celdasDe(secuencia);
     // Cada tiempo con su compás y su lugar dentro de él.
     const tiempos = barras(secuencia).flatMap((barra, compas) => barra.tiempos.map((t, k) => ({ ...t, compas, k, desde: barra.inicio })));
     return (
       <div class="flex items-center gap-0.5">
-        <span class={`sticky left-0 z-20 flex h-8 w-20 shrink-0 items-center truncate bg-panel text-xs font-bold ${fila.escala === 'tonica' ? 'text-turquesa' : fila.escala === 'fuera' ? 'text-white/30' : fila.oscura ? 'text-white/60' : ''}`} title={fila.nombre}>{fila.nombre}</span>
+        <span class={`sticky left-0 z-20 flex ${baja ? 'h-5' : 'h-8'} w-20 shrink-0 items-center truncate bg-panel text-xs font-bold ${fila.escala === 'tonica' ? 'text-turquesa' : fila.escala === 'fuera' ? 'text-white/30' : fila.oscura ? 'text-white/60' : ''}`} title={fila.nombre}>{fila.nombre}</span>
         {tiempos.map((t, tiempo) => {
           const division = divisionDe(secuencia, tiempo);
           return (
@@ -139,7 +143,7 @@ class FilaCasillas extends Component<PropsFila> {
                       aria-pressed={!!casilla}
                       aria-label={`${fila.nombre}, compás ${t.compas + 1}, ${lugar}${golpe < 0.5 ? ', fantasma' : golpe < 1 ? ', suave' : golpe > 1 ? ', acento' : ''}${casilla?.flame ? ', flame' : ''}${casilla?.redoble ? `, redoble${casilla.redoble === true ? '' : casilla.redoble === 'cerrado' ? ' cerrado' : ` de ${casilla.redoble.golpes} golpes`}` : ''}`}
                       // Sobre una nota, arrastrar de lado la alarga; en el resto, desplaza la tira.
-                      class={`h-8 min-w-0 flex-1 scroll-mt-10 scroll-ml-24 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white rounded border border-black select-none ${fondo} ${sigue ? '-ml-0.5 rounded-l-none border-l-0' : ''} ${toque} ${previo} ${repetida} ${apagada} ${enSombra ? 'ring-2 ring-turquesa ring-inset' : ''}`}
+                      class={`${baja ? 'h-5' : 'h-8'} min-w-0 flex-1 scroll-mt-10 scroll-ml-24 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white rounded border border-black select-none ${fondo} ${sigue ? '-ml-0.5 rounded-l-none border-l-0' : ''} ${toque} ${previo} ${repetida} ${apagada} ${enSombra ? 'ring-2 ring-turquesa ring-inset' : ''}`}
                       onPointerDown={e => acciones.current.abajo(e, fila, paso)}
                       onPointerMove={e => acciones.current.mover(e)}
                       onPointerUp={() => acciones.current.soltar()}
@@ -157,7 +161,7 @@ class FilaCasillas extends Component<PropsFila> {
   }
 }
 
-export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redoble, alCambiar, alPoner, posicion, marca, vista, fraccion, alBuscar, modo, alDividir, seleccion, seleccionando, pegando, alSeleccionar, alMover, alSoltarPegado }: Props) => {
+export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redoble, alCambiar, alPoner, posicion, marca, vista, fraccion, alBuscar, modo, alDividir, zoom, acorde, seleccion, seleccionando, pegando, alSeleccionar, alMover, alSoltarPegado }: Props) => {
   const gesto = useRef<{ mueve: boolean; desde: Punto; hasta: Punto } | null>(null);
   const [trazo, setTrazo] = useState<{ mueve: boolean; desde: Punto; hasta: Punto } | null>(null);
   const [cursor, setCursor] = useState<Punto | null>(null);
@@ -179,7 +183,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
   const conSombra = useRef(false);
   conSombra.current = !!pegando;
   // La nota que se está estirando, y cómo estaba todo antes de crearla.
-  const arrastre = useRef<{ fila: Fila; paso: number; antes: Secuencia; actual: Secuencia; puesta: boolean; movido: boolean; fuera: boolean } | null>(null);
+  const arrastre = useRef<{ fila: Fila; paso: number; midis: number[]; antes: Secuencia; actual: Secuencia; puesta: boolean; movido: boolean; fuera: boolean } | null>(null);
   const tiempos = tiemposDe(secuencia);
   const compases = barras(secuencia);
   const partes = partesDe(secuencia);
@@ -187,7 +191,9 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
   // La casilla donde está la línea.
   const actual = Math.max(0, celdas.findLastIndex(c => c.paso <= marca * partes + 1e-6));
   // Con seisillos todo se ensancha para que se puedan tocar.
-  const ancho = Object.values(secuencia.divisiones ?? {}).includes(6) ? 202 : 134;
+  const ancho = Math.round((Object.values(secuencia.divisiones ?? {}).includes(6) ? 202 : 134) * zoom);
+  // Al alejar, las filas también se achican para que entren más.
+  const baja = zoom < 1;
   // Tiempos que se están marcando en la regla.
   const tramo = useRef<{ desde: number; hasta: number } | null>(null);
   // El puntero ya actuó sobre la casilla: su clic no debe repetirlo.
@@ -253,10 +259,13 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
   const pulsar = (fila: Fila, paso: number) => {
     const lugar = { pieza: fila.pieza, midi: fila.midi, paso, ...(fuerza !== 1 && { fuerza }), ...(fila.pieza && flame && { flame }), ...(fila.pieza && redoble && { redoble }) };
     const puesta = !casillaEn(secuencia, lugar);
-    const nueva = alternar(secuencia, lugar);
+    let nueva = alternar(secuencia, lugar);
+    // Al poner con un acorde elegido entran también sus otras notas, si esas casillas están libres.
+    const midis = puesta && fila.midi !== undefined ? notasDeAcorde(fila.midi, acorde).filter(midi => !casillaEn(secuencia, { midi, paso })) : [];
+    for (const midi of midis.slice(1)) nueva = alternar(nueva, { ...lugar, midi });
     alCambiar(nueva);
     if (puesta) alPoner(fila);
-    return { nueva, puesta };
+    return { nueva, puesta, midis };
   };
 
   const recuadroDe = (a: Punto, b: Punto): Recuadro => {
@@ -391,9 +400,9 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
       // Con el dedo, una casilla vacía espera al clic: así se puede desplazar.
       if (!casilla && e.pointerType !== 'mouse') return;
       atendido.current = true;
-      const { nueva, puesta } = casilla ? { nueva: secuencia, puesta: false } : pulsar(fila, paso);
+      const { nueva, puesta, midis } = casilla ? { nueva: secuencia, puesta: false, midis: [] } : pulsar(fila, paso);
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
-      arrastre.current = { fila, paso: casilla?.paso ?? paso, antes: secuencia, actual: nueva, puesta, movido: false, fuera: seleccion.length > 0 };
+      arrastre.current = { fila, paso: casilla?.paso ?? paso, midis: midis.length ? midis : [fila.midi!], antes: secuencia, actual: nueva, puesta, movido: false, fuera: seleccion.length > 0 };
     },
     mover: e => {
       const a = arrastre.current;
@@ -403,7 +412,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
       // Estirar una nota recién puesta, o seguir estirando, es el mismo gesto.
       const sigue = a.puesta || a.movido;
       a.movido = true;
-      a.actual = alargar(a.actual, { midi: a.fila.midi, paso: a.paso }, Number(hasta));
+      for (const midi of a.midis) a.actual = alargar(a.actual, { midi, paso: a.paso }, Number(hasta));
       alCambiar(a.actual, sigue);
     },
     soltar: () => {
@@ -539,6 +548,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
             recuadro={recuadro}
             seleccionando={seleccionando}
             ancho={ancho}
+            baja={baja}
             teclas={teclas}
             secuencia={secuencia}
             acciones={acciones}
