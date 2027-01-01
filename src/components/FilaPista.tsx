@@ -1,4 +1,5 @@
-import { ChevronDown, ChevronUp, Copy, Drum, FileMusic, Pencil, Piano, Trash } from 'lucide-preact';
+import { ChevronDown, ChevronUp, Copy, Drum, FileMusic, Pencil, Piano, SlidersHorizontal, Trash } from 'lucide-preact';
+import { useState } from 'preact/hooks';
 import { KITS, leerKit } from '../lib/bateria';
 import { INSTRUMENTOS, leerInstrumento } from '../lib/instrumentos';
 import { AJUSTES } from '../lib/notas';
@@ -26,6 +27,8 @@ interface Props {
 
 export const FilaPista = ({ pista, onda, bpm, ocupado, alEditar, primera, ultima }: Props) => {
   const Icono = ICONOS[pista.origen];
+  // En el teléfono los controles van plegados: con varias pistas la lista sería interminable.
+  const [abierta, setAbierta] = useState(false);
   const interruptor = (activo: boolean, color: string) => `${BOTON_ICONO} font-bold ${activo ? `${color} text-fondo` : 'bg-fondo text-white'}`;
 
   return (
@@ -71,7 +74,11 @@ export const FilaPista = ({ pista, onda, bpm, ocupado, alEditar, primera, ultima
         </div>
       </div>
       {/* Se aplica al soltar: volver a mezclar en cada paso trabaría el arrastre. */}
-      <div>
+      <button type="button" class={`${BOTON} justify-center bg-fondo text-white md:hidden`} aria-expanded={abierta} onClick={() => setAbierta(!abierta)}>
+        {abierta ? <ChevronUp aria-hidden="true" size={18} /> : <SlidersHorizontal aria-hidden="true" size={18} />}
+        {abierta ? 'Ocultar controles' : 'Controles'}
+      </button>
+      <div class={`${abierta ? '' : 'hidden'} md:block`}>
         <AlSoltar etiqueta="Volumen" valor={pista.volumen} minimo={0} maximo={100} paso={1} unidad="%" alAplicar={volumen => cambiarPista(pista.id, { volumen })} />
         <AlSoltar etiqueta="Paneo" valor={pista.paneo ?? 0} minimo={-100} maximo={100} paso={10} texto={v => (v ? `${v < 0 ? 'Izq.' : 'Der.'} ${Math.abs(v)}` : 'Centro')} alAplicar={paneo => cambiarPista(pista.id, { paneo })} />
         <AlSoltar escribible etiqueta="Entrada" valor={pista.desfase} minimo={-1000} maximo={1000} paso={5} unidad="ms" alAplicar={desfase => cambiarPista(pista.id, { desfase })} />

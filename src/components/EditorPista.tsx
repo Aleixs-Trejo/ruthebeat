@@ -1,4 +1,4 @@
-import { ChevronsRight, Eraser, Hand, LoaderCircle, LocateFixed, Metronome, Minus, Music, ZoomIn, ZoomOut, Ruler, SlidersHorizontal, Pause, Play, Plus, Redo2, Repeat, Settings2, Undo2 } from 'lucide-preact';
+import { ChevronsRight, Eraser, Hand, LoaderCircle, LocateFixed, Metronome, Minus, Music, ZoomIn, ZoomOut, Ruler, SlidersHorizontal, Pause, Play, Plus, Redo2, Repeat, Settings2, Undo2, X, Check } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { activarAudio } from '../audio/motor';
 import { cargarMuestras, fijarKit, tocar } from '../audio/bateria';
@@ -7,6 +7,7 @@ import { prepararBucle, sonarDesde, sonarNota } from '../audio/bucle';
 import { clicsDe, clicsEnBucle } from '../lib/cancion';
 import { KITS, leerKit, PIEZAS } from '../lib/bateria';
 import { leerEfectos, type EstadoEfectos } from '../lib/efectos';
+import { escribirBorrador, leerBorrador } from '../lib/borrador';
 import { crearHistorial, deshacer, iguales, registrar, rehacer } from '../lib/historial';
 import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento, octavaDe } from '../lib/instrumentos';
 import { patronesPara, ponerPatron, type Patron } from '../lib/patrones';
@@ -17,7 +18,7 @@ import type { Pista } from '../lib/proyecto';
 import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, dividir, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia, type Casilla, type Division, type Secuencia, MEDIDA, type Medida } from '../lib/secuencia';
 import type { Vista } from '../lib/vista';
 import { confirmar } from '../stores/confirmacion';
-import { detener, guardarSecuencia } from '../stores/estudio';
+import { $proyecto, detener, guardarSecuencia } from '../stores/estudio';
 import { avisar } from '../stores/toast';
 import { Cuadricula, type Fila } from './Cuadricula';
 import { BOTON, BOTON_ICONO, VENTANA } from './estilos';
@@ -58,9 +59,28 @@ const ZOOMS = [0.5, 0.75, 1, 1.5, 2];
 const SELECTOR = 'min-h-10 min-w-0 cursor-pointer rounded-md border border-black bg-turquesa px-2 font-bold text-fondo';
 
 // La pista llega sin guardar si es nueva: solo existe al pulsar Guardar.
+const VISTAS: { valor: Vista; nombre: string; Icono: typeof Check }[] = [
+  { valor: 'saltos', nombre: 'Seguir por saltos', Icono: ChevronsRight },
+  { valor: 'continuo', nombre: 'Seguir continuo', Icono: LocateFixed },
+  { valor: 'libre', nombre: 'Moverme libre', Icono: Hand },
+];
+
 export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerrar }: { pista: Pista; nueva: boolean; bpm: number; swing: number; marcaInicial?: number; alCerrar: () => void }) => {
   const [inicial] = useState(() => ({ ...pista, secuencia: pista.secuencia ?? secuenciaVacia(), efectos: leerEfectos(JSON.stringify(pista.efectos ?? null)) }));
-  const [historial, setHistorial] = useState(() => crearHistorial(inicial));
+  // Las pistas nuevas cambian de id cada vez: su borrador va por proyecto y tipo.
+  const [clave] = useState(() => `ruthebeat:borrador:${nueva ? `${$proyecto.get()!.id}:${pista.origen}` : pista.id}`);
+  const [recuperado] = useState(() => {
+    try {
+      return leerBorrador(localStorage.getItem(clave), inicial);
+    } catch {
+      return null;
+    }
+  });
+  const [historial, setHistorial] = useState(() => {
+    const limpio = crearHistorial(inicial);
+    // Como un cambio más: deshacer vuelve a lo guardado.
+    return recuperado ? registrar(limpio, recuperado, false) : limpio;
+  });
   const borrador = historial.actual;
   // Las perillas mandan muchos cambios seguidos: cuentan como uno.
   const ultimoEfecto = useRef(0);
@@ -204,10 +224,40 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     return iniciarClics((desde, hasta) => clicsEnBucle(clics, vuelta, desde, hasta), sonando.current!.ancla);
   }, [metronomo, posicion]);
 
+  const guardarBorrador = () => {
+    // Sin sitio o en modo privado no hay borrador; el aviso al salir sigue protegiendo.
+    try {
+      if (iguales(borrador, inicial)) localStorage.removeItem(clave);
+      else localStorage.setItem(clave, escribirBorrador(inicial, borrador));
+    } catch {}
+  };
+
+  // Borrador automático: 300 ms después del último cambio, o ya si se cierra la pestaña.
+  useEffect(() => {
+    const reloj = setTimeout(guardarBorrador, 300);
+    window.addEventListener('pagehide', guardarBorrador);
+    return () => {
+      clearTimeout(reloj);
+      window.removeEventListener('pagehide', guardarBorrador);
+    };
+  }, [borrador]);
+
+  useEffect(() => {
+    if (recuperado) avisar('Se recuperaron los cambios que no guardaste.');
+  }, []);
+
+  // Al guardar o descartar, el borrador sobra.
+  const cerrar = () => {
+    try {
+      localStorage.removeItem(clave);
+    } catch {}
+    alCerrar();
+  };
+
   const cancelar = async () => {
     if (guardando) return;
     if (!iguales(borrador, inicial) && !(await confirmar('¿Descartar los cambios?', 'Descartar'))) return;
-    alCerrar();
+    cerrar();
   };
 
   const guardar = async () => {
@@ -216,7 +266,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     const sinCambios = !nueva && iguales(borrador, inicial);
     const hecho = sinCambios || (await guardarSecuencia({ ...borrador, nombre: borrador.nombre.trim() || pista.nombre }));
     setGuardando(false);
-    if (hecho) alCerrar();
+    if (hecho) cerrar();
   };
 
   const cambiarCompases = async (compases: number) => {
@@ -309,6 +359,15 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
   };
 
   // Escape: primero el pegado, luego la selección y recién después el editor.
+  // Recargar o cerrar la pestaña no pasa por «Cancelar»: sin esto se pierde lo escrito.
+  const pendiente = !iguales(borrador, inicial);
+  useEffect(() => {
+    if (!pendiente) return;
+    const avisar = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [pendiente]);
+
   const salir = () => {
     if (pegando) return setPegando(undefined);
     if (seleccion.length) return setElegido(null);
@@ -398,11 +457,11 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
           onInput={e => renombrar(e.currentTarget.value)}
         />
 
-        <div class="sticky -top-3 z-30 flex flex-wrap justify-between gap-2 bg-panel py-2 corto:-top-1 corto:py-1 [@media(min-height:500px)]:-top-6">
-          <div class="flex flex-wrap gap-2">
-            <button type="button" class={`${BOTON} min-w-36 bg-turquesa text-fondo`} title="Barra espaciadora" onClick={alternarEscucha}>
+        <div class="sticky -top-3 z-30 flex justify-between gap-1 bg-panel py-2 sm:gap-2 corto:-top-1 corto:py-1 [@media(min-height:500px)]:-top-6">
+          <div class="flex min-w-0 flex-wrap gap-1 py-0.5 sm:gap-2">
+            <button type="button" class={`${BOTON} justify-center bg-turquesa text-fondo !px-2.5 sm:!px-3 sm:min-w-36`} title="Barra espaciadora" onClick={alternarEscucha}>
               {!escuchando ? <Play aria-hidden="true" size={18} /> : generando ? <LoaderCircle aria-hidden="true" size={18} class="animate-spin motion-reduce:animate-none" /> : <Pause aria-hidden="true" size={18} />}
-              {!escuchando ? 'Escuchar' : generando ? 'Generando…' : 'Pausar'}
+              <span class="sr-only sm:not-sr-only">{!escuchando ? 'Escuchar' : generando ? 'Generando…' : 'Pausar'}</span>
             </button>
             <button
               type="button"
@@ -417,12 +476,18 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
             >
               <Metronome aria-hidden="true" size={18} />
             </button>
-            <div role="group" aria-label="Vista al escuchar" class="flex gap-0.5">
-              {[
-                { valor: 'saltos' as const, nombre: 'Seguir por saltos', Icono: ChevronsRight },
-                { valor: 'continuo' as const, nombre: 'Seguir continuo', Icono: LocateFixed },
-                { valor: 'libre' as const, nombre: 'Moverme libre', Icono: Hand },
-              ].map(({ valor, nombre, Icono }) => (
+            {/* En el teléfono, un solo botón que rota: los tres no entran en la fila. */}
+            {(() => {
+              const actual = VISTAS.findIndex(v => v.valor === vista);
+              const { nombre, Icono } = VISTAS[actual]!;
+              return (
+                <button type="button" class={`${BOTON_ICONO} bg-turquesa text-fondo sm:hidden`} aria-label={`${nombre}. Cambiar vista`} title={nombre} onClick={() => setVista(VISTAS[(actual + 1) % VISTAS.length]!.valor)}>
+                  <Icono aria-hidden="true" size={18} />
+                </button>
+              );
+            })()}
+            <div role="group" aria-label="Vista al escuchar" class="hidden gap-0.5 sm:flex">
+              {VISTAS.map(({ valor, nombre, Icono }) => (
                 <button key={nombre} type="button" class={`${BOTON_ICONO} ${vista === valor ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`} aria-label={nombre} title={nombre} aria-pressed={vista === valor} onClick={() => setVista(valor)}>
                   <Icono aria-hidden="true" size={18} />
                 </button>
@@ -441,7 +506,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
                 onInput={e => setLugar(Number(e.currentTarget.value))}
               />
             )}
-            <div class="contents corto:hidden">
+            <div class="hidden sm:contents corto:hidden">
               <Atajos />
             </div>
             <button type="button" class={flecha} aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!historial.pasado.length} onClick={() => recorrer(deshacer)}>
@@ -461,16 +526,22 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
               <Settings2 aria-hidden="true" size={18} />
             </button>
           </div>
-          <div class="flex gap-2">
-            <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} disabled={guardando} onClick={cancelar}>Cancelar</button>
-            <button type="button" class={`${BOTON} bg-ambar text-fondo`} disabled={guardando} onClick={guardar}>{guardando ? 'Preparando…' : 'Guardar'}</button>
+          <div class="flex shrink-0 gap-1 self-start py-0.5 sm:gap-2">
+            <button type="button" class={`${BOTON} bg-tecla-clara text-fondo !px-2.5 sm:!px-3`} aria-label="Cancelar" title="Cancelar" disabled={guardando} onClick={cancelar}>
+              <X aria-hidden="true" size={18} class="sm:hidden" />
+              <span class="hidden sm:inline">Cancelar</span>
+            </button>
+            <button type="button" class={`${BOTON} bg-ambar text-fondo !px-2.5 sm:!px-3`} aria-label="Guardar" title="Guardar" disabled={guardando} onClick={guardar}>
+              {guardando ? <LoaderCircle aria-hidden="true" size={18} class="animate-spin motion-reduce:animate-none sm:hidden" /> : <Check aria-hidden="true" size={18} class="sm:hidden" />}
+              <span class="hidden sm:inline">{guardando ? 'Preparando…' : 'Guardar'}</span>
+            </button>
           </div>
         </div>
 
         <div class={plegado}>
           <Pestanas etiqueta="Herramientas" pestanas={PESTANAS} activa={pestana} alCambiar={cambiarPestana}>
             {pestana === 'notas' && (
-              <div class="flex flex-wrap items-center gap-2 text-sm">
+              <div class="flex items-center gap-2 overflow-x-auto p-0.5 text-sm *:shrink-0 sm:flex-wrap">
                 <div role="group" aria-label="Fuerza" class="flex flex-wrap gap-1">
                   {FUERZAS.filter(f => bateria || f.valor >= 0.5).map(f => (
                     <button key={f.valor} type="button" class={`${BOTON} ${fuerza === f.valor ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`} aria-pressed={fuerza === f.valor} onClick={() => {
