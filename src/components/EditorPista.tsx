@@ -12,7 +12,7 @@ import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento, octavaDe } from '..
 import { patronesPara, ponerPatron, type Patron } from '../lib/patrones';
 import { nombreNota } from '../lib/piano';
 import type { Pista } from '../lib/proyecto';
-import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, dividir, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
+import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, dividir, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia, type Casilla, type Division, type Secuencia, MEDIDA, type Medida } from '../lib/secuencia';
 import type { Vista } from '../lib/vista';
 import { confirmar } from '../stores/confirmacion';
 import { detener, guardarSecuencia } from '../stores/estudio';
@@ -80,6 +80,10 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
   const [salto, setSalto] = useState(0);
   const [fuerza, setFuerza] = useState(1);
   const [flame, setFlame] = useState(false);
+  const [redoble, setRedoble] = useState(false);
+  const [tipoRedoble, setTipoRedoble] = useState<NonNullable<Casilla['redoble']>>(true);
+  // Se recuerda aunque se cambie de tipo.
+  const [medida, setMedida] = useState<Medida>({ golpes: 3, acento: 50 });
   const [metronomo, setMetronomo] = useState(false);
   const [vista, setVista] = useState<Vista>('saltos');
   // En seguimiento continuo: 0 deja la línea a la izquierda y 100 a la derecha.
@@ -279,8 +283,14 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     colocar(quitar(secuencia, seleccion), copiar(seleccion, recuadro), recuadro.pasoDesde + dPaso, recuadro.filaDesde + dFila);
   };
 
-  // La fuerza y el flame valen para lo que se ponga y para lo ya seleccionado.
-  const golpear = (cambio: Pick<Casilla, 'fuerza' | 'flame'>) => {
+  const elegirRedoble = (tipo: NonNullable<Casilla['redoble']>) => {
+    if (typeof tipo === 'object') setMedida(tipo);
+    setTipoRedoble(tipo);
+    golpear({ redoble: tipo });
+  };
+
+  // La fuerza, el flame y el redoble valen para lo que se ponga y para lo ya seleccionado.
+  const golpear = (cambio: Pick<Casilla, 'fuerza' | 'flame' | 'redoble'>) => {
     if (!seleccion.length) return;
     const hecho = conGolpe(secuencia, seleccion, cambio);
     cambiar({ secuencia: hecho.secuencia });
@@ -451,7 +461,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
             {pestana === 'notas' && (
               <div class="flex flex-wrap items-center gap-2 text-sm">
                 <div role="group" aria-label="Fuerza" class="flex flex-wrap gap-1">
-                  {FUERZAS.map(f => (
+                  {FUERZAS.filter(f => bateria || f.valor >= 0.5).map(f => (
                     <button key={f.valor} type="button" class={`${BOTON} ${fuerza === f.valor ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`} aria-pressed={fuerza === f.valor} onClick={() => {
                       setFuerza(f.valor);
                       golpear({ fuerza: f.valor });
@@ -460,18 +470,83 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
                     </button>
                   ))}
                   {bateria && (
-                    <button
-                      type="button"
-                      class={`${BOTON} ${flame ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
-                      aria-pressed={flame}
-                      title="Un golpe suave justo antes"
-                      onClick={() => {
-                        setFlame(!flame);
-                        golpear({ flame: !flame });
-                      }}
-                    >
-                      Flame
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        class={`${BOTON} ${flame ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
+                        aria-pressed={flame}
+                        title="Un golpe suave justo antes"
+                        onClick={() => {
+                          setFlame(!flame);
+                          golpear({ flame: !flame });
+                        }}
+                      >
+                        Flame
+                      </button>
+                      <button
+                        type="button"
+                        class={`${BOTON} ${redoble ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
+                        aria-pressed={redoble}
+                        title="Rebotes de baqueta"
+                        onClick={() => {
+                          setRedoble(!redoble);
+                          golpear({ redoble: redoble ? undefined : tipoRedoble });
+                        }}
+                      >
+                        Redoble
+                      </button>
+                      {redoble && (
+                        <>
+                          <select
+                            class={SELECTOR}
+                            aria-label="Tipo de redoble"
+                            value={typeof tipoRedoble === 'object' ? 'medida' : tipoRedoble === true ? 'normal' : tipoRedoble}
+                            onChange={e => {
+                              const elegido = e.currentTarget.value;
+                              elegirRedoble(elegido === 'medida' ? medida : elegido === 'cerrado' ? elegido : true);
+                            }}
+                          >
+                            <option value="cerrado">Cerrado</option>
+                            <option value="normal">Medio</option>
+                            <option value="medida">A medida</option>
+                          </select>
+                          {typeof tipoRedoble === 'object' && (
+                            <>
+                              {(['golpes', 'acento'] as const).map(campo => (
+                                <label key={campo} class="flex items-center gap-2">
+                                  {campo === 'golpes' ? 'Golpes' : 'Acento %'}
+                                  <input
+                                    key={medida[campo]}
+                                    type="number"
+                                    inputMode="numeric"
+                                    {...MEDIDA[campo]}
+                                    class="min-h-10 w-16 rounded-md border border-black bg-fondo px-2 text-right text-base tabular-nums"
+                                    defaultValue={medida[campo]}
+                                    onFocus={e => e.currentTarget.value === '0' && (e.currentTarget.value = '')}
+                                    onBlur={e => {
+                                      const { min, max } = MEDIDA[campo];
+                                      const valor = Math.min(max, Math.max(min, Math.round(Number(e.currentTarget.value)) || min));
+                                      e.currentTarget.value = String(valor);
+                                      if (valor !== medida[campo]) elegirRedoble({ ...medida, [campo]: valor });
+                                    }}
+                                    onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
+                                  />
+                                </label>
+                              ))}
+                              <select
+                                class={SELECTOR}
+                                aria-label="Extremo acentuado"
+                                value={medida.final ? 'final' : 'inicio'}
+                                onChange={e => elegirRedoble({ ...medida, final: e.currentTarget.value === 'final' ? true : undefined })}
+                              >
+                                <option value="inicio">Acento al inicio</option>
+                                <option value="final">Acento al final</option>
+                              </select>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </>
                   )}
                 </div>
                 <button
@@ -652,6 +727,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
           filas={filasDe(bateria, octava)}
           fuerza={fuerza}
           flame={flame}
+          redoble={redoble ? tipoRedoble : undefined}
           alCambiar={(nueva, sigue) => cambiar({ secuencia: nueva }, sigue)}
           alPoner={fila => {
             // Con el bucle sonando no hace falta la muestra suelta.

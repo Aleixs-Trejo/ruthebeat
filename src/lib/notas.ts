@@ -9,6 +9,8 @@ export interface Nota {
   fuerza?: number;
   // Variación de volumen sobre la fuerza, al humanizar.
   matiz?: number;
+  // Velocidad de la muestra: los rebotes de un redoble no suenan clavados.
+  tono?: number;
 }
 
 // Líneas por tiempo: negras, corcheas y semicorcheas.

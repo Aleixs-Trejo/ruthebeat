@@ -4,7 +4,7 @@ import { barrasDe, COMPASES, type Mapa } from './compas';
 import { EFECTOS, leerEfectos } from './efectos';
 import { INSTRUMENTOS } from './instrumentos';
 import { PISTAS_MAXIMAS, type Pista, type Proyecto } from './proyecto';
-import { actualizar, COMPASES_MAXIMOS, type Secuencia } from './secuencia';
+import { actualizar, COMPASES_MAXIMOS, type Secuencia, MEDIDA, type Redoble } from './secuencia';
 
 export interface AudioGuardado {
   // La pista a la que pertenece.
@@ -79,6 +79,7 @@ const leerNota = (n: any) =>
     pieza: siHay(n.pieza, v => uno(v, piezas)),
     fuerza: siHay(n.fuerza, v => numero(v, 0, 2)),
     matiz: siHay(n.matiz, v => numero(v, 0, 2)),
+    tono: siHay(n.tono, v => numero(v, 0.5, 2)),
   });
 
 const idsDeCompas = COMPASES.map(c => c.id);
@@ -101,6 +102,15 @@ const leerDivisiones = (v: any, tiempos: number) => {
   return { ...v } as Secuencia['divisiones'];
 };
 
+const leerRedoble = (v: any): Redoble =>
+  typeof v === 'object'
+    ? limpio({
+        golpes: entero(v?.golpes, MEDIDA.golpes.min, MEDIDA.golpes.max),
+        acento: numero(v.acento, MEDIDA.acento.min, MEDIDA.acento.max),
+        final: siHay(v.final, f => uno(f, [true] as const)),
+      })
+    : uno(v, [true, 'cerrado'] as const);
+
 const leerSecuencia = (s: any): Secuencia => {
   const compases = entero(s?.compases, 1, COMPASES_MAXIMOS);
   const partes = siHay(s.partes, v => uno(v, [12] as const));
@@ -122,6 +132,7 @@ const leerSecuencia = (s: any): Secuencia => {
         midi: siHay(c.midi, midi),
         fuerza: siHay(c.fuerza, v => numero(v, 0, 2)),
         flame: siHay(c.flame, v => uno(v, [true] as const)),
+        redoble: siHay(c.redoble, leerRedoble),
       }),
     ),
   }) as Secuencia);

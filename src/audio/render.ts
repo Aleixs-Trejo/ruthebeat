@@ -61,7 +61,7 @@ const renderizarBateria = async (pista: Pista, notas: Nota[], segundos: number) 
       const fuerza = n.fuerza ?? 1;
       const clave = `${pieza.id}/${fuerza}`;
       if (!distintos.has(clave)) distintos.set(clave, { pieza, fuerza, lugar: distintos.size });
-      return { pieza, lugar: distintos.get(clave)!.lugar, nivel: n.matiz ?? 1, desde: Math.round(n.inicio * frecuencia) };
+      return { pieza, lugar: distintos.get(clave)!.lugar, nivel: n.matiz ?? 1, tono: n.tono ?? 1, desde: Math.round(n.inicio * frecuencia) };
     })
     .sort((a, b) => a.desde - b.desde);
 
@@ -78,9 +78,9 @@ const renderizarBateria = async (pista: Pista, notas: Nota[], segundos: number) 
     // El hi-hat cerrado o de pedal apaga al abierto que ya sonaba.
     const cierres = golpes.filter(g => cortaAbierto(g.pieza.id)).map(g => g.desde);
     let pausa = performance.now();
-    for (const { pieza, lugar, desde, nivel } of golpes) {
+    for (const { pieza, lugar, desde, nivel, tono } of golpes) {
       const corte = pieza.id === 'hihat-abierto' ? cierres.find(c => c >= desde) : undefined;
-      sumarGolpe(mezcla, muestras[lugar]!, desde, 0.02 * frecuencia, corte, nivel);
+      sumarGolpe(mezcla, muestras[lugar]!, desde, 0.02 * frecuencia, corte, nivel, tono);
       // Se deja respirar a la pantalla.
       if (performance.now() - pausa > 30) {
         await new Promise(seguir => setTimeout(seguir));

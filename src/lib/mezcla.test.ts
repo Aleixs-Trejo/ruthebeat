@@ -21,3 +21,9 @@ test('un golpe cortado se apaga desde el corte', () => {
   // Pasadas siete constantes de tiempo ya no suena.
   expect(salida[0]![199]).toBe(0);
 });
+
+test('otro tono lee el golpe más rápido, interpolando', () => {
+  const salida = [new Float32Array(4)];
+  sumarGolpe(salida, [new Float32Array([0, 1, 2, 3])], 0, 100, Infinity, 1, 1.5);
+  expect([...salida[0]!]).toEqual([0, 1.5, 3, 0]);
+});

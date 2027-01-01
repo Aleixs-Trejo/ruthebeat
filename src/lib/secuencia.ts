@@ -6,7 +6,21 @@ import { esDelPiano } from './piano';
 // El tiempo se mide en 12 partes: caben semicorcheas (3), tresillos (4) y seisillos (2).
 export const PARTES_POR_TIEMPO = 12;
 export type Division = 3 | 4 | 6;
+// Redoble corto: cuántos golpes caben en la casilla, qué extremo se acentúa y cuánto (%).
+export interface Medida {
+  golpes: number;
+  acento: number;
+  final?: true;
+}
+
+export const MEDIDA = { golpes: { min: 2, max: 8 }, acento: { min: 0, max: 100 } };
+
+// true es el normal.
+export type Redoble = true | 'cerrado' | Medida;
+
 export const FUERZAS = [
+  // Solo se ofrece en batería.
+  { valor: 0.25, nombre: 'Fantasma' },
   { valor: 0.5, nombre: 'Suave' },
   { valor: 1, nombre: 'Normal' },
   { valor: 1.4, nombre: 'Acento' },
@@ -23,6 +37,7 @@ export interface Casilla {
   fuerza?: number;
   // Solo golpes de batería.
   flame?: boolean;
+  redoble?: Redoble;
 }
 
 export interface Secuencia {
@@ -211,6 +226,12 @@ const FLAME = { antes: 0.03, fuerza: 0.4 };
 
 const HUMANO = { segundos: 0.012, fuerza: 0.15 };
 
+// Segundos entre rebotes, cuánto más fuerte abre el redoble y cuánto varían los demás.
+const REDOBLE = { cada: 0.045, cerrado: 0.035, primero: 1.2, segundo: 0.8, resto: 0.64, desvio: 0.005, fuerza: 0.04, tono: 0.025 };
+
+// El primero abre el redoble, el segundo baja y los demás bajan más.
+const volumen = (n: number, azaroso: number) => (n ? (n === 1 ? REDOBLE.segundo : REDOBLE.resto) * (1 + azaroso * REDOBLE.fuerza) : REDOBLE.primero);
+
 // Entre -1 y 1, y siempre el mismo para los mismos datos: el audio no cambia al regenerarlo.
 const azar = (paso: number, sal: number) => {
   const x = Math.sin((paso + 1) * 12.9898 + sal * 78.233) * 43758.5453;
@@ -229,9 +250,17 @@ export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number
     !!c &&
     Number.isInteger(c.paso) && c.paso >= 0 && c.paso < partesDe(s) &&
     (origen === 'bateria' ? PIEZAS.some(x => x.id === c.pieza) : Number.isInteger(c.midi) && esDelPiano(c.midi!));
-  return s.casillas
-    .filter(sirve)
-    .sort((a, b) => a.paso - b.paso)
+  const validas = s.casillas.filter(sirve).sort((a, b) => a.paso - b.paso);
+  // Las casillas seguidas con redoble, de la misma pieza, son un solo redoble.
+  const redobles = validas.filter(c => c.redoble === true || c.redoble === 'cerrado');
+  const terminaEn = new Map(redobles.map(c => [`${c.pieza}:${c.redoble}:${c.paso + c.largo}`, c]));
+  const empiezaEn = new Set(redobles.map(c => `${c.pieza}:${c.redoble}:${c.paso}`));
+  const cabezaDe = (c: Casilla) => {
+    let cabeza = c;
+    for (let previa; (previa = terminaEn.get(`${c.pieza}:${c.redoble}:${cabeza.paso}`)) && previa.paso < cabeza.paso; ) cabeza = previa;
+    return cabeza;
+  };
+  return validas
     .flatMap((c): Nota | Nota[] => {
       const inicio = sonarEn(c.paso);
       // El tiempo depende solo del paso: lo simultáneo sigue junto y el orden no se invierte.
@@ -240,10 +269,47 @@ export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number
       const matiz = s.humanizar ? { matiz: 1 + azar(c.paso, fila + 1) * HUMANO.fuerza } : {};
       if (origen === 'bateria') {
         const golpe = { inicio: Math.max(0, inicio * parte + desvio), duracion: 0, pieza: c.pieza, fuerza: FUERZAS.some(f => f.valor === c.fuerza) ? c.fuerza! : 1, ...matiz };
-        if (!c.flame) return golpe;
+        // Un redoble son rebotes a paso fijo desde su primera casilla; ninguno suena igual a otro.
+        const rebotar = () => {
+          const cabeza = cabezaDe(c);
+          const desde = sonarEn(cabeza.paso) * parte;
+          const dura = sonarEn(c.paso + c.largo) * parte - desde;
+          // Una casilla suelta y corta igual da dos golpes.
+          const suelta = cabeza === c && !empiezaEn.has(`${c.pieza}:${c.redoble}:${c.paso + c.largo}`);
+          const paso = c.redoble === 'cerrado' ? REDOBLE.cerrado : REDOBLE.cada;
+          const cada = suelta ? Math.min(paso, dura / 2) : paso;
+          const empuje = s.humanizar ? azar(cabeza.paso, 0) * HUMANO.segundos : 0;
+          const base = s.humanizar ? 1 + azar(cabeza.paso, fila + 1) * HUMANO.fuerza : 1;
+          const golpes: Nota[] = [];
+          for (let n = Math.ceil((inicio * parte - desde) / cada - 1e-6); n * cada < dura - 1e-6; n++) {
+            const suyo = (sal: number) => azar(cabeza.paso, fila * 100 + n * 3 + sal);
+            golpes.push({
+              ...golpe,
+              inicio: Math.max(0, desde + empuje + n * cada + (n ? suyo(1) * REDOBLE.desvio : 0)),
+              matiz: base * volumen(n, suyo(2)),
+              tono: n ? 1 + suyo(3) * REDOBLE.tono : 1,
+            });
+          }
+          return golpes;
+        };
+        // A medida: golpes fijos dentro de la casilla y uno de los extremos acentuado.
+        const repartir = ({ golpes: cuantos, acento, final }: Medida) => {
+          const dura = (sonarEn(c.paso + c.largo) - inicio) * parte;
+          return Array.from({ length: cuantos }, (_, n): Nota => {
+            const suyo = (sal: number) => azar(c.paso, fila * 100 + n * 3 + sal);
+            return {
+              ...golpe,
+              inicio: golpe.inicio + (dura * n) / cuantos + (n ? suyo(1) * REDOBLE.desvio : 0),
+              matiz: (golpe.matiz ?? 1) * REDOBLE.segundo * (n === (final ? cuantos - 1 : 0) ? 1 + acento / 100 : 1 + suyo(2) * REDOBLE.fuerza),
+              tono: n ? 1 + suyo(3) * REDOBLE.tono : 1,
+            };
+          });
+        };
+        const golpes: Nota[] = typeof c.redoble === 'object' ? repartir(c.redoble) : c.redoble ? rebotar() : [golpe];
+        if (!c.flame || !golpes.length) return golpes;
         // En el primer tiempo no hay sitio antes: ahí se atrasa el principal.
         const previo = Math.max(0, golpe.inicio - FLAME.antes);
-        return [{ ...golpe, inicio: previo, fuerza: golpe.fuerza * FLAME.fuerza }, { ...golpe, inicio: Math.max(golpe.inicio, previo + FLAME.antes) }];
+        return [{ ...golpe, inicio: previo, fuerza: golpe.fuerza * FLAME.fuerza }, { ...golpes[0]!, inicio: Math.max(golpe.inicio, previo + FLAME.antes) }, ...golpes.slice(1)];
       }
       const fin = sonarEn(c.paso + Math.max(1, Math.min(c.largo, partesDe(s) - c.paso)));
       const fuerza = c.fuerza !== 1 && FUERZAS.some(f => f.valor === c.fuerza) ? { fuerza: c.fuerza } : {};

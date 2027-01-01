@@ -15,7 +15,7 @@ export interface Recuadro {
 
 export interface Portapapeles {
   ancho: number;
-  notas: { dPaso: number; dFila: number; largo: number; fuerza?: number; flame?: boolean }[];
+  notas: { dPaso: number; dFila: number; largo: number; fuerza?: number; flame?: boolean; redoble?: Casilla['redoble'] }[];
 }
 
 export const enRecuadro = (s: Secuencia, r: Recuadro) =>
@@ -37,7 +37,7 @@ export const todo = (s: Secuencia): Recuadro | undefined => {
 // Una nota que empieza antes del recuadro da un dPaso negativo: se mueve entera.
 export const copiar = (notas: Casilla[], r: Recuadro): Portapapeles => ({
   ancho: r.pasoHasta - r.pasoDesde,
-  notas: notas.map(c => ({ dPaso: c.paso - r.pasoDesde, dFila: filaDe(c) - r.filaDesde, largo: c.largo, ...(c.fuerza && { fuerza: c.fuerza }), ...(c.flame && { flame: c.flame }) })),
+  notas: notas.map(c => ({ dPaso: c.paso - r.pasoDesde, dFila: filaDe(c) - r.filaDesde, largo: c.largo, ...(c.fuerza && { fuerza: c.fuerza }), ...(c.flame && { flame: c.flame }), ...(c.redoble && { redoble: c.redoble }) })),
 });
 
 export const quitar = <T extends Secuencia>(s: T, notas: Casilla[]): T => ({ ...s, casillas: s.casillas.filter(c => !notas.includes(c)) });
@@ -46,13 +46,13 @@ export const pegar = (s: Secuencia, p: Portapapeles, paso: number, fila: number,
   const limite = partesDe({ ...s, compases: COMPASES_MAXIMOS });
   // Alguna nota se acortó en el tope de la pista más larga.
   let recorta = false;
-  const caben = p.notas.flatMap(({ dPaso, dFila, largo, fuerza, flame }): Casilla[] => {
+  const caben = p.notas.flatMap(({ dPaso, dFila, largo, fuerza, flame, redoble }): Casilla[] => {
     const donde = paso + dPaso;
     const f = fila + dFila;
     const pieza = origen === 'bateria' ? PIEZAS[f]?.id : undefined;
     if (donde < 0 || donde >= limite || (origen === 'bateria' ? !pieza : !esDelPiano(-f))) return [];
     recorta ||= !pieza && largo > limite - donde;
-    return [{ paso: donde, largo: Math.min(largo, limite - donde), ...(pieza ? { pieza } : { midi: -f }), ...(fuerza && { fuerza }), ...(flame && { flame }) }];
+    return [{ paso: donde, largo: Math.min(largo, limite - donde), ...(pieza ? { pieza } : { midi: -f }), ...(fuerza && { fuerza }), ...(flame && { flame }), ...(redoble && { redoble }) }];
   });
   // Solo se alarga hasta donde empieza o termina lo pegado.
   const final = Math.max(0, ...caben.map(c => c.paso + (c.pieza ? 1 : c.largo)));
@@ -80,8 +80,8 @@ export const frenar = (notas: Casilla[], dPaso: number, dFila: number, origen: '
   };
 };
 
-// Cambia la fuerza o el flame. Devuelve las notas nuevas para que sigan elegidas.
-export const conGolpe = (s: Secuencia, elegidas: Casilla[], cambio: Pick<Casilla, 'fuerza' | 'flame'>) => {
+// Cambia la fuerza, el flame o el redoble. Devuelve las notas nuevas para que sigan elegidas.
+export const conGolpe = (s: Secuencia, elegidas: Casilla[], cambio: Pick<Casilla, 'fuerza' | 'flame' | 'redoble'>) => {
   const notas: Casilla[] = [];
   const casillas = s.casillas.map(c => {
     if (!elegidas.includes(c)) return c;
@@ -89,6 +89,7 @@ export const conGolpe = (s: Secuencia, elegidas: Casilla[], cambio: Pick<Casilla
     // Lo normal no se guarda.
     if (nueva.fuerza === 1) delete nueva.fuerza;
     if (!nueva.flame) delete nueva.flame;
+    if (!nueva.redoble) delete nueva.redoble;
     notas.push(nueva);
     return nueva;
   });

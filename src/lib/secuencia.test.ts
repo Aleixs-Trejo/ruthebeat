@@ -135,3 +135,35 @@ test('humanizar mueve apenas tiempo y fuerza, siempre igual', () => {
   expect(humana[0]!.inicio).toBe(humana[1]!.inicio);
   expect(derecha.every(n => n.matiz === undefined)).toBe(true);
 });
+
+test('el redoble abre con un golpe 20 % más fuerte y sigue a paso fijo entre casillas', () => {
+  const casilla = (paso: number) => ({ paso, largo: 3, pieza: 'caja' as const, redoble: true as const });
+  const s = { compases: 1, casillas: [casilla(12), casilla(15)], partes: 12 as const };
+  const notas = notasDe(s, 'bateria', 60);
+  expect(notas.length).toBe(12);
+  expect(notas[0]!.inicio).toBe(1);
+  notas.forEach((n, k) => expect(Math.abs(n.inicio - (1 + k * 0.045))).toBeLessThanOrEqual(0.005));
+  expect(notas[0]!.matiz).toBe(1.2);
+  expect(Math.abs(notas[1]!.matiz! - 0.8)).toBeLessThanOrEqual(0.032);
+  notas.slice(2).forEach(n => expect(Math.abs(n.matiz! - 0.64)).toBeLessThanOrEqual(0.0256));
+  expect(new Set(notas.map(n => n.tono)).size).toBe(12);
+  // Una casilla suelta, aunque sea corta, da dos golpes.
+  expect(notasDe({ ...s, casillas: [casilla(12)] }, 'bateria', 200).length).toBe(2);
+});
+
+test('el redoble cerrado junta más los rebotes', () => {
+  const s = { compases: 1, casillas: [{ paso: 12, largo: 3, pieza: 'caja' as const, redoble: 'cerrado' as const }], partes: 12 as const };
+  expect(notasDe(s, 'bateria', 60).length).toBe(8);
+});
+
+test('el redoble a medida llena su casilla y acentúa el extremo elegido', () => {
+  const con = (redoble: { golpes: number; acento: number; final?: true }) =>
+    notasDe({ compases: 1, casillas: [{ paso: 12, largo: 3, pieza: 'caja' as const, redoble }], partes: 12 as const }, 'bateria', 60);
+  const alInicio = con({ golpes: 2, acento: 50 });
+  expect(alInicio.map(n => +n.inicio.toFixed(2))).toEqual([1, 1.13]);
+  expect(alInicio[0]!.matiz).toBeCloseTo(1.2);
+  const alFinal = con({ golpes: 4, acento: 100, final: true });
+  expect(alFinal.length).toBe(4);
+  expect(alFinal[3]!.matiz).toBeCloseTo(1.6);
+  expect(alFinal[0]!.matiz!).toBeLessThan(0.85);
+});
