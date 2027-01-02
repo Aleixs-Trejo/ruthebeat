@@ -56,6 +56,20 @@ export const sonarPista = (buffer: AudioBuffer, desde: number, { inicio, fin }: 
   };
 };
 
+// Más lento sin bajar el tono: repite trocitos, puede sonar algo granulado.
+export const sonarLento = (buffer: AudioBuffer, desde: number, hasta: number, velocidad: number, cuando: number) => {
+  const fuente = new Tone.GrainPlayer({ url: new Tone.ToneAudioBuffer(buffer), grainSize: 0.12, overlap: 0.06 });
+  fuente.playbackRate = velocidad;
+  Tone.connect(fuente, puntoDePista());
+  fuente.start(cuando, desde);
+  fuente.stop(cuando + (hasta - desde) / velocidad);
+  const soltar = retenerPantalla();
+  return () => {
+    soltar();
+    fuente.dispose();
+  };
+};
+
 export const clic = (cuando: number, acento: boolean) => {
   const contexto = Tone.getContext();
   const tono = contexto.createOscillator();

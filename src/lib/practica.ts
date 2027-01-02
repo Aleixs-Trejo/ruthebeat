@@ -18,6 +18,8 @@ export interface Objetivo {
   en: number;
   carril: number;
   estado?: 'justo' | 'temprano' | 'tarde' | 'fallado';
+  // Dónde cae en la canción, aunque se practique un tramo o más lento.
+  original?: number;
 }
 
 // null si la pista usa más notas distintas de las que caben.
@@ -61,4 +63,19 @@ export const vencer = (objetivos: Objetivo[], t: number) => {
 export const puntaje = (objetivos: Objetivo[], deMas: number) => {
   const puntos = objetivos.reduce((suma, o) => suma + (o.estado === 'justo' ? 1 : o.estado === 'temprano' || o.estado === 'tarde' ? 0.5 : 0), 0);
   return objetivos.length ? Math.round((100 * puntos) / (objetivos.length + deMas)) : 0;
+};
+
+// Las notas de un tramo, contadas desde su inicio y a la velocidad elegida.
+export const enTramo = (objetivos: Objetivo[], desde: number, hasta: number, velocidad: number): Objetivo[] =>
+  objetivos.filter(o => o.en >= desde - 1e-6 && o.en < hasta - 1e-6).map(({ en, carril }) => ({ en: (en - desde) / velocidad, carril, original: en }));
+
+// inicios: el segundo en que empieza cada compás.
+export const peores = (objetivos: Objetivo[], inicios: number[]) => {
+  const cuenta = new Map<number, number>();
+  for (const o of objetivos) {
+    if (o.estado !== 'fallado') continue;
+    const compas = inicios.findLastIndex(i => i <= o.original! + 1e-6) + 1;
+    if (compas) cuenta.set(compas, (cuenta.get(compas) ?? 0) + 1);
+  }
+  return [...cuenta].map(([compas, fallos]) => ({ compas, fallos })).sort((a, b) => b.fallos - a.fallos || a.compas - b.compas).slice(0, 3);
 };
