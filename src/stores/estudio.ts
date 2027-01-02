@@ -13,10 +13,11 @@ import { limpiarMapa, type Mapa } from '../lib/compas';
 import { duracionDe, notasDe, reacomodar, secuenciaVacia } from '../lib/secuencia';
 import { aMidi } from '../lib/midi';
 import { audibles, fundir, nuevoProyecto, PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
-import { borrar, cambiarDatos, cambiarDatosDePista, guardar, guardarConAudio, guardarPista, listar, obtener, quitarPista, reemplazarPista, duplicarPista as copiarPista, moverPista as cambiarOrden } from '../repositories/proyectos';
+import { borrar, cambiarDatos, cambiarDatosDePista, guardar, guardarConAudio, guardarPista, listar, obtener, quitarPista, reemplazarPista, duplicarPista as copiarPista, moverPista as cambiarOrden, leerAudio, reponerPista } from '../repositories/proyectos';
 import { generar } from '../audio/render';
 import { confirmar } from './confirmacion';
 import { avisar } from './toast';
+import { anotar, olvidarPasos } from './pasos';
 
 const TAMANO_MAXIMO = 200 * 1024 * 1024;
 const BARRAS = 160;
@@ -124,6 +125,7 @@ const intentar = async (hacer: () => Promise<unknown>, mensaje = 'No se pudo gua
 export const cargarEstudio = (id: string | null) =>
   intentar(async () => {
     buffers = new Map();
+    olvidarPasos();
     if (!id) return $proyectos.set(await listar());
     const proyecto = await obtener(id);
     if (!proyecto) return location.replace(rutaEstudio());
@@ -164,10 +166,24 @@ export const cambiarProyecto = (cambio: Partial<Pick<Proyecto, 'nombre' | 'bpm' 
   return guardarCambio({ ...actual, ...cambio }, () => cambiarDatos(actual.id, cambio), cambio.volumen !== undefined || (('bpm' in cambio || 'compas' in cambio) && actual.pistas.some(p => p.puntos)));
 };
 
-export const cambiarPista = (id: string, cambio: Partial<Pista>) => {
+const escribirEnPista = (id: string, cambio: Partial<Pista>) => {
   const actual = $proyecto.get()!;
   const pistas = actual.pistas.map(p => (p.id === id ? { ...p, ...cambio } : p));
   return guardarCambio({ ...actual, pistas }, () => cambiarDatosDePista(actual.id, id, cambio), true);
+};
+
+export const cambiarPista = (id: string, cambio: Partial<Pista>) => {
+  const pista = $proyecto.get()!.pistas.find(p => p.id === id);
+  if (!pista) return;
+  const antes = Object.fromEntries(Object.keys(cambio).map(clave => [clave, pista[clave as keyof Pista]])) as Partial<Pista>;
+  if (JSON.stringify(antes) !== JSON.stringify(cambio)) anotar({ deshacer: () => escribirEnPista(id, antes), rehacer: () => escribirEnPista(id, cambio) });
+  return escribirEnPista(id, cambio);
+};
+
+export const cambiarVolumenGeneral = (volumen: number) => {
+  const antes = $proyecto.get()!.volumen ?? 100;
+  if (volumen !== antes) anotar({ deshacer: () => cambiarProyecto({ volumen: antes }), rehacer: () => cambiarProyecto({ volumen }) });
+  return cambiarProyecto({ volumen });
 };
 
 // Ajuste, instrumento o kit de una pista de notas: hay que volver a generar su audio.
@@ -191,29 +207,41 @@ export const regenerarPista = async (id: string, cambio: Pick<Pista, 'ajuste' | 
   $ocupado.set(false);
 };
 
-export const duplicarPista = (id: string) =>
-  intentar(async () => {
-    const proyecto = $proyecto.get()!;
-    if (proyecto.pistas.length >= PISTAS_MAXIMAS) return avisar(`El proyecto admite ${PISTAS_MAXIMAS} pistas.`);
+// Cambia qué pistas hay o su orden, y vuelve a leer el proyecto.
+const enPistas = async (hacer: (idProyecto: string) => Promise<boolean>, fallo = 'Esa pista ya no existe: se actualizó el proyecto.') => {
+  let hecho = false;
+  await intentar(async () => {
+    const { id } = $proyecto.get()!;
     detener();
-    if (!(await copiarPista(proyecto.id, id, crypto.randomUUID()))) avisar('No se pudo duplicar la pista.');
-    await refrescar((await obtener(proyecto.id))!);
+    hecho = await hacer(id);
+    if (!hecho) avisar(fallo);
+    await refrescar((await obtener(id))!);
   });
+  return hecho;
+};
 
-export const moverPista = (id: string, paso: -1 | 1) =>
-  intentar(async () => {
-    const proyecto = $proyecto.get()!;
-    await cambiarOrden(proyecto.id, id, paso);
-    await refrescar((await obtener(proyecto.id))!);
-  });
+export const duplicarPista = async (id: string) => {
+  if ($proyecto.get()!.pistas.length >= PISTAS_MAXIMAS) return avisar(`El proyecto admite ${PISTAS_MAXIMAS} pistas.`);
+  const nueva = crypto.randomUUID();
+  const copiar = () => enPistas(proyecto => copiarPista(proyecto, id, nueva), 'No se pudo duplicar la pista.');
+  if (await copiar()) anotar({ deshacer: () => enPistas(proyecto => quitarPista(proyecto, nueva)), rehacer: copiar });
+};
 
-export const borrarPista = (id: string) =>
-  intentar(async () => {
-    detener();
-    const proyecto = $proyecto.get()!;
-    await quitarPista(proyecto.id, id);
-    await refrescar((await obtener(proyecto.id))!);
-  });
+export const moverPista = async (id: string, paso: -1 | 1) => {
+  const hacia = (sentido: -1 | 1) => enPistas(proyecto => cambiarOrden(proyecto, id, sentido));
+  if (await hacia(paso)) anotar({ deshacer: () => hacia(-paso as -1 | 1), rehacer: () => hacia(paso) });
+};
+
+export const borrarPista = async (id: string) => {
+  const indice = $proyecto.get()!.pistas.findIndex(p => p.id === id);
+  const pista = $proyecto.get()!.pistas[indice];
+  if (!pista) return;
+  let audio: Blob | undefined;
+  await intentar(async () => (audio = await leerAudio(id)));
+  const quitar = () => enPistas(proyecto => quitarPista(proyecto, id));
+  if (!(await quitar()) || !audio) return;
+  anotar({ deshacer: () => enPistas(proyecto => reponerPista(proyecto, pista, audio!, indice), 'No se pudo recuperar la pista.'), rehacer: quitar });
+};
 
 export const cargarArchivo = async (archivo: File, desfase = 0) => {
   const proyecto = $proyecto.get()!;

@@ -7,10 +7,11 @@ import { marcaDeEditor } from '../lib/cancion';
 import { limitarBpm } from '../lib/pista';
 import { COMPASES_MAXIMOS, reacomodar, secuenciaVacia } from '../lib/secuencia';
 import { PISTAS_MAXIMAS, type Pista, type Proyecto } from '../lib/proyecto';
-import { $mezcla, $ocupado, $ondas, $posicion, $seccion, $sonando, buscar, cambiarBpm, cambiarCompas, cambiarProyecto, cambiarSwing, cargarArchivo, borradorDePista, detener, exportar, exportarMidi, exportarPistas, fijarSeccion, posicionActual, reproducir } from '../stores/estudio';
+import { $mezcla, $ocupado, $ondas, $posicion, $seccion, $sonando, buscar, cambiarBpm, cambiarCompas, cambiarProyecto, cambiarSwing, cambiarVolumenGeneral, cargarArchivo, borradorDePista, detener, exportar, exportarMidi, exportarPistas, fijarSeccion, posicionActual, reproducir } from '../stores/estudio';
 import { guardarArchivo } from '../stores/archivo';
 import { AlSoltar } from './AlSoltar';
 import { BOTON, BOTON_ICONO } from './estilos';
+import { DeshacerEstudio } from './DeshacerEstudio';
 import { EditorPista } from './EditorPista';
 import { FilaPista } from './FilaPista';
 import { GrabarMicrofono } from './GrabarMicrofono';
@@ -180,6 +181,8 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
       )}
       {mezcla && <Medidor buffer={mezcla.buffer} segundos={sonando ? cabeza : duracion} />}
 
+      <DeshacerEstudio ocupado={ocupado} />
+
       <Pestanas etiqueta="Vista del proyecto" pestanas={[...PESTANAS]} activa={pestana} alCambiar={setPestana}>
       {pestana === 'cancion' ? (
         <VistaCancion
@@ -194,7 +197,7 @@ export const VistaProyecto = ({ proyecto }: { proyecto: Proyecto }) => {
       <>
       {mezcla && (
         <div class="flex flex-col gap-1">
-          <AlSoltar etiqueta="General" valor={proyecto.volumen ?? 100} minimo={0} maximo={100} paso={1} unidad="%" alAplicar={volumen => cambiarProyecto({ volumen })} />
+          <AlSoltar etiqueta="General" valor={proyecto.volumen ?? 100} minimo={0} maximo={100} paso={1} unidad="%" alAplicar={cambiarVolumenGeneral} />
           {mezcla.tope && <p class="text-xs text-ambar">Las pistas juntas pasan del máximo: el limitador baja solo los picos.</p>}
         </div>
       )}

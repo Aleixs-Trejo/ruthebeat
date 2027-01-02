@@ -93,6 +93,14 @@ export const reemplazarPista = (idProyecto: string, pista: Pista, audio: Blob) =
     return { ...proyecto, pistas: proyecto.pistas.map(p => (p.id === pista.id ? pista : p)) };
   });
 
+// Devuelve a su lugar una pista borrada. false: ya está o no queda sitio.
+export const reponerPista = (idProyecto: string, pista: Pista, audio: Blob, indice: number) =>
+  cambiar(idProyecto, (proyecto, audios) => {
+    if (proyecto.pistas.length >= PISTAS_MAXIMAS || proyecto.pistas.some(p => p.id === pista.id)) return null;
+    audios.put(audio, pista.id);
+    return { ...proyecto, pistas: proyecto.pistas.toSpliced(indice, 0, pista) };
+  });
+
 // La copia va justo debajo, con su propio audio. false: la pista no existe o el proyecto está lleno.
 export const duplicarPista = (idProyecto: string, idPista: string, idNueva: string) =>
   cambiar(idProyecto, (proyecto, audios) => {
