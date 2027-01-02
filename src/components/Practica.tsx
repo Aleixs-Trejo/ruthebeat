@@ -1,13 +1,14 @@
 import { useStore } from '@nanostores/preact';
-import { Target } from 'lucide-preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { Pause, Play, Target } from 'lucide-preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as bateria from '../audio/bateria';
 import { activarAudio, aplicarEfectos, atacar, fijarInstrumento, soltar } from '../audio/motor';
 import { ahora, clic, sonarLento, sonarPista } from '../audio/pista';
-import { etiquetaTecla, KITS, PIEZAS } from '../lib/bateria';
+import { KITS, PIEZAS } from '../lib/bateria';
 import { leerEfectos } from '../lib/efectos';
 import { nombreNota } from '../lib/piano';
-import { enTramo, partituraDe, peores, puntaje, pulsar, vencer, type Carril, type Objetivo } from '../lib/practica';
+import { marcar, VACIO, type Golpe } from '../lib/marcador';
+import { enTramo, partituraDe, peores, puntaje, pulsar, VALE, vencer, type Carril, type Objetivo } from '../lib/practica';
 import type { Pista } from '../lib/proyecto';
 import { $teclas, cargarBateria } from '../stores/bateria';
 import { $proyecto, detener, fondoSin } from '../stores/estudio';
@@ -16,12 +17,17 @@ import { barrasDe } from '../lib/compas';
 import { COMPASES_MAXIMOS, PARTES_POR_TIEMPO } from '../lib/secuencia';
 import { BOTON } from './estilos';
 import { AjustesPractica, type Ajustes } from './practica/AjustesPractica';
+import { crearPintor, type Cuadro } from './practica/dibujar';
+import { Escenario } from './practica/Escenario';
+import { Marcador, type Estado } from './practica/Marcador';
+import { Pads } from './practica/Pads';
+import { Resultado } from './practica/Resultado';
 
+const bomboDe = (carriles: Carril[]) => carriles.findIndex(c => c.pieza === 'bombo');
 const TECLAS = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'KeyQ', 'KeyW'];
-// Segundos que se ven venir y cuenta antes de empezar.
-const VISTA = 2;
+// Segundos de cuenta antes de empezar.
 const CUENTA = 3;
-const PALABRAS = { justo: 'A tiempo', temprano: 'Temprano', tarde: 'Tarde', fallado: 'Fallada' };
+const SIN_GOLPES: Estado = { ...VACIO, n: 0 };
 
 interface Juego {
   carriles: Carril[];
@@ -31,6 +37,13 @@ interface Juego {
   deMas: number;
   // Canción entera a velocidad normal: cuenta para el récord.
   completa: boolean;
+  marcador: Estado;
+  // Hasta este segundo no corre: la cuenta al volver de una pausa.
+  piso: number;
+  desde: number;
+  hasta: number;
+  velocidad: number;
+  fondo: ReturnType<typeof fondoSin>;
   parar: () => void;
 }
 
@@ -38,7 +51,14 @@ export const Practica = ({ pista }: { pista: Pista }) => {
   const ventana = useRef<HTMLDialogElement>(null);
   const juego = useRef<Juego | null>(null);
   const cuadro = useRef(0);
-  const [t, setT] = useState(0);
+  const sueltas = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const [cuenta, setCuenta] = useState(0);
+  const [hud, setHud] = useState(SIN_GOLPES);
+  const [abierto, setAbierto] = useState(false);
+  // El segundo en que se detuvo, o null si no está en pausa.
+  const [pausa, setPausa] = useState<number | null>(null);
+  const pads = useRef<HTMLDivElement>(null);
+  const pintor = useMemo(() => crearPintor(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), []);
   const [estado, setEstado] = useState<'ajustes' | 'jugando' | 'fin'>('ajustes');
   const proyecto = useStore($proyecto)!;
   const [ajustes, setAjustes] = useState<Ajustes>({ velocidad: 1, desde: '', hasta: '', repetir: false });
@@ -58,7 +78,6 @@ export const Practica = ({ pista }: { pista: Pista }) => {
     return todos.slice(0, todos.findLastIndex(t => t < duracion - 1) + 2);
   };
   const maximo = bpm ? Math.max(1, inicios().length - 1) : duracion;
-  const [ultimo, setUltimo] = useState('');
   const teclas = useStore($teclas);
 
   const parar = () => {
@@ -76,10 +95,17 @@ export const Practica = ({ pista }: { pista: Pista }) => {
     } catch {}
     setAjustes(a => ({ ...a, desde: a.desde || (bpm ? '1' : '0'), hasta: a.hasta || String(maximo) }));
     setEstado('ajustes');
+    setAbierto(true);
     ventana.current!.showModal();
   };
 
   const codigoDe = (carril: Carril, i: number) => (carril.pieza ? teclas[carril.pieza] : TECLAS[i]!);
+
+  const anotar = (golpe: Golpe) => {
+    const actual = juego.current!;
+    actual.marcador = { ...marcar(actual.marcador, golpe), golpe, n: actual.marcador.n + 1 };
+    setHud(actual.marcador);
+  };
 
   const tocar = (i: number) => {
     const actual = juego.current;
@@ -88,14 +114,21 @@ export const Practica = ({ pista }: { pista: Pista }) => {
     if (carril.pieza) bateria.tocar(PIEZAS.find(p => p.id === carril.pieza)!, 1);
     else {
       const nota = nombreNota(carril.midi!);
+      clearTimeout(sueltas.current.get(nota));
+      soltar(nota);
       atacar(nota);
-      setTimeout(() => soltar(nota), 250);
+      sueltas.current.set(nota, setTimeout(() => soltar(nota), 250));
     }
-    if (estado !== 'jugando') return;
+    const momento = performance.now() / 1000;
+    const bombo = bomboDe(actual.carriles);
+    const van = ahora() - actual.cero;
+    // En pausa o en la cuenta al volver, suena pero no puntúa.
+    if (estado !== 'jugando' || pausa !== null || van < actual.piso) return pintor.golpear(i, actual.carriles.length, bombo, momento, false);
     // Lo que se oye llega con el atraso de la salida.
-    const acierto = pulsar(actual.objetivos, i, ahora() - actual.cero);
+    const acierto = pulsar(actual.objetivos, i, van);
     if (!acierto) actual.deMas++;
-    setUltimo(acierto ? PALABRAS[acierto.estado!] : 'De más');
+    pintor.golpear(i, actual.carriles.length, bombo, momento, !!acierto);
+    anotar(acierto ? acierto.estado! : 'demas');
   };
 
   // El tramo elegido, en segundos de la canción.
@@ -129,27 +162,61 @@ export const Practica = ({ pista }: { pista: Pista }) => {
     if (propio !== intento.current || !ventana.current?.open) return;
 
     const fondo = fondoSin(pista.id);
-    const cero = ahora() + cuenta;
-    const apagar = Array.from({ length: cuenta }, (_, i) => clic(cero - i - 1, i + 1 === cuenta));
-    const hastaFondo = Math.min(hasta, fondo?.duration ?? 0);
-    if (fondo && hastaFondo > desde) {
-      apagar.push(velocidad === 1 ? sonarPista(fondo, desde, { inicio: 0, fin: hastaFondo }, false, cero, () => {}) : sonarLento(fondo, desde, hastaFondo, velocidad, cero));
-    }
     // Se espera a que suene la última nota; repitiendo, hasta el final del tramo.
     const fin = ajustes.repetir ? (hasta - desde) / velocidad : objetivos.at(-1)!.en + 1;
-    juego.current = { carriles: partitura.carriles, objetivos, cero, fin, deMas: 0, completa: entero && velocidad === 1, parar: () => apagar.forEach(cortar => cortar()) };
-    setUltimo('');
+    juego.current = { carriles: partitura.carriles, objetivos, cero: 0, piso: -Infinity, fin, deMas: 0, completa: entero && velocidad === 1, marcador: SIN_GOLPES, desde, hasta, velocidad, fondo, parar: () => {} };
+    setHud(SIN_GOLPES);
+    setPausa(null);
     setEstado('jugando');
+    sonar(0, cuenta);
+    avanzar();
+  };
 
-    const avanzar = () => {
+  // Programa el audio desde un segundo de la partida, tras una cuenta.
+  const sonar = (posicion: number, cuenta: number) => {
+    const actual = juego.current!;
+    const { desde, hasta, velocidad, fondo } = actual;
+    const inicio = ahora() + cuenta;
+    actual.cero = inicio - posicion;
+    const apagar = Array.from({ length: cuenta }, (_, i) => clic(inicio - i - 1, i + 1 === cuenta));
+    const punto = desde + posicion * velocidad;
+    const hastaFondo = Math.min(hasta, fondo?.duration ?? 0);
+    if (fondo && hastaFondo > punto) {
+      apagar.push(velocidad === 1 ? sonarPista(fondo, punto, { inicio: 0, fin: hastaFondo }, false, inicio, () => {}) : sonarLento(fondo, punto, hastaFondo, velocidad, inicio));
+    }
+    actual.parar = () => apagar.forEach(cortar => cortar());
+  };
+
+  const alternarPausa = () => {
+    const actual = juego.current!;
+    if (pausa === null) {
+      cancelAnimationFrame(cuadro.current);
+      actual.parar();
+      setPausa(Math.max(ahora() - actual.cero, actual.piso));
+      return;
+    }
+    // En la cuenta de entrada se empieza de nuevo; ya tocando, sigue donde quedó.
+    actual.piso = pausa < 0 ? -Infinity : pausa;
+    sonar(Math.max(0, pausa), CUENTA);
+    setPausa(null);
+    avanzar();
+  };
+
+  const avanzar = () => {
       const actual = juego.current!;
-      const van = ahora() - actual.cero;
+      const van = Math.max(ahora() - actual.cero, actual.piso);
+      const perdidas = actual.objetivos.filter(o => !o.estado && van - o.en > VALE).length;
       vencer(actual.objetivos, van);
-      setT(van);
+      if (perdidas) {
+        anotar('fallado');
+        pintor.fallar(performance.now() / 1000);
+      }
+      // Preact no vuelve a dibujar si el número no cambió.
+      const meta = Math.max(0, actual.piso);
+      const real = ahora() - actual.cero;
+      setCuenta(real < meta ? Math.ceil(meta - real) : 0);
       if (van < actual.fin) cuadro.current = requestAnimationFrame(avanzar);
       else terminar();
-    };
-    avanzar();
   };
 
   const terminar = () => {
@@ -173,10 +240,46 @@ export const Practica = ({ pista }: { pista: Pista }) => {
     } else setEstado('fin');
   };
 
+  // En la ventana del navegador: al cambiar de pantalla desaparece el botón enfocado
+  // y el foco cae fuera del diálogo, donde este no oye las teclas.
+  const alPulsar = useRef<(e: KeyboardEvent) => void>(undefined);
+  alPulsar.current = e => {
+    if (!ventana.current?.open || (e.target as Element).matches('input')) return;
+    const i = juego.current?.carriles.findIndex((c, n) => codigoDe(c, n) === e.code) ?? -1;
+    // Tocando, Esc pausa en vez de cerrar la ventana.
+    if (e.code === 'Escape' && estado === 'jugando') {
+      e.preventDefault();
+      if (!e.repeat) alternarPausa();
+      return;
+    }
+    // La barra espaciadora no debe pulsar «Salir» a media canción.
+    if (e.code === 'Space' && estado === 'jugando' && pausa === null) e.preventDefault();
+    if (i < 0 || e.repeat || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    tocar(i);
+  };
+
+  useEffect(() => {
+    const oir = (e: KeyboardEvent) => alPulsar.current!(e);
+    window.addEventListener('keydown', oir);
+    return () => window.removeEventListener('keydown', oir);
+  }, []);
+
   useEffect(() => parar, []);
 
   const actual = juego.current;
-  const cuenta = (e: Objetivo['estado']) => actual?.objetivos.filter(o => o.estado === e).length ?? 0;
+  const carriles = actual?.carriles ?? partituraDe(pista)?.carriles ?? [];
+  const leerCuadro = (): Cuadro => {
+    const en = estado === 'jugando' && juego.current ? (pausa ?? Math.max(ahora() - juego.current.cero, juego.current.piso)) : null;
+    return {
+      t: en,
+      carriles: carriles.length,
+      bombo: bomboDe(carriles),
+      objetivos: en === null ? [] : juego.current!.objetivos,
+      pulso: bpm ? 60 / bpm / ajustes.velocidad : 0.5,
+      avance: en === null ? 0 : en / juego.current!.fin,
+    };
+  };
 
   return (
     <>
@@ -187,81 +290,80 @@ export const Practica = ({ pista }: { pista: Pista }) => {
       <dialog
         ref={ventana}
         aria-label={`Practicar ${pista.nombre}`}
-        class="m-0 h-dvh max-h-none w-full max-w-none bg-fondo p-2 text-white open:flex open:flex-col open:gap-2"
+        class="m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-fondo p-0 text-white open:flex open:flex-col"
         onClose={() => {
           parar();
           juego.current = null;
           setVuelta(null);
           setEstado('ajustes');
-        }}
-        onKeyDown={e => {
-          const i = actual?.carriles.findIndex((c, n) => codigoDe(c, n) === e.code) ?? -1;
-          // La barra espaciadora no debe pulsar «Salir» a media canción.
-          if (e.code === 'Space' && estado === 'jugando') e.preventDefault();
-          if (i < 0 || e.repeat || e.ctrlKey || e.metaKey) return;
-          e.preventDefault();
-          tocar(i);
+          setPausa(null);
+          setAbierto(false);
         }}
       >
-        <div class="flex items-center justify-between gap-2">
-          <p class="min-w-0 truncate font-bold">{pista.nombre}</p>
-          <p class="text-sm tabular-nums" aria-live="polite">{estado === 'jugando' ? (t < 0 ? `Empieza en ${Math.ceil(-t)}` : ultimo) : ''}
-            {estado === 'jugando' && vuelta !== null && <span class="ml-2 text-ambar">Anterior: {vuelta} %</span>}</p>
-          <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} onClick={() => ventana.current!.close()}>Salir</button>
-        </div>
-        {estado === 'ajustes' ? (
-          <AjustesPractica
-            ajustes={ajustes}
-            alCambiar={setAjustes}
-            porCompas={!!bpm}
-            maximo={maximo}
-            record={record}
-            alEmpezar={() => {
-              setVuelta(null);
-              void empezar();
-            }}
-          />
-        ) : estado === 'fin' && actual ? (
-          <div class="m-auto flex flex-col items-center gap-2 text-center" role="status">
-            <p class="text-7xl font-bold text-turquesa tabular-nums">{puntaje(actual.objetivos, actual.deMas)} %</p>
-            <p class="text-sm text-white/70">
-              A tiempo: {cuenta('justo')} · Temprano: {cuenta('temprano')} · Tarde: {cuenta('tarde')} · Falladas: {cuenta('fallado')} · De más: {actual.deMas}
-            </p>
-            {record !== null && <p class="text-sm font-bold text-ambar">Tu récord: {record} %</p>}
-            {bpm && peores(actual.objetivos, inicios()).length > 0 && (
-              <p class="text-sm">Más fallos: {peores(actual.objetivos, inicios()).map(p => `compás ${p.compas} (${p.fallos})`).join(', ')}</p>
-            )}
-            <div class="flex flex-wrap justify-center gap-2">
-              <button type="button" class={`${BOTON} bg-ambar text-fondo`} onClick={() => void empezar()}>Otra vez</button>
-              <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} onClick={() => setEstado('ajustes')}>Cambiar ajustes</button>
+        {abierto && <Escenario pintor={pintor} leer={leerCuadro} base={pads} />}
+        <div class="relative flex flex-1 flex-col gap-2 overflow-hidden p-2">
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <p class="min-w-0 truncate font-bold drop-shadow-[0_0_0.5rem_black]">{pista.nombre}</p>
+            <div class="flex shrink-0 gap-2">
+              {estado === 'jugando' && (
+                <button type="button" class={`${BOTON} bg-panel text-white`} aria-label={pausa === null ? 'Pausar' : 'Continuar'} title="Esc" onClick={alternarPausa}>
+                  {pausa === null ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}
+                </button>
+              )}
+              <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} onClick={() => ventana.current!.close()}>Salir</button>
             </div>
           </div>
-        ) : (
-          <div class="mx-auto flex w-full max-w-3xl flex-1 gap-1 overflow-hidden">
-            {actual?.carriles.map((carril, i) => (
-              <div key={i} class="flex min-w-0 flex-1 flex-col gap-1">
-                <div class="relative flex-1 overflow-hidden rounded-md border border-black bg-panel" aria-hidden="true">
-                  {actual.objetivos.map((o, n) =>
-                    o.carril === i && (!o.estado || o.estado === 'fallado') && o.en - t < VISTA && t - o.en < 0.3 ? (
-                      <span key={n} class={`absolute inset-x-1 h-3 -translate-y-full rounded-sm ${o.estado ? 'bg-rosa' : 'bg-turquesa'}`} style={{ top: `${(1 - (o.en - t) / VISTA) * 90}%` }} />
-                    ) : null,
-                  )}
-                  {/* Línea donde se toca. */}
-                  <span class="absolute inset-x-0 top-[90%] h-0.5 bg-ambar" />
+          {estado === 'jugando' && actual ? (
+            <>
+              <Marcador estado={hud} cuenta={pausa === null ? cuenta : 0} anterior={vuelta} />
+              {pausa !== null && (
+                <div class="absolute inset-x-0 top-1/3 corto:top-16 mx-auto flex w-max flex-col items-center gap-2 rounded-2xl border border-white/15 bg-fondo/90 p-4" role="status">
+                  <p class="text-2xl font-bold">En pausa</p>
+                  <button type="button" class={`${BOTON} bg-ambar text-fondo`} onClick={alternarPausa}>Seguir</button>
+                  <button
+                    type="button"
+                    class={`${BOTON} bg-tecla-clara text-fondo`}
+                    onClick={() => {
+                      setVuelta(null);
+                      void empezar();
+                    }}
+                  >
+                    Reiniciar
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  class="flex h-20 cursor-pointer touch-none flex-col items-center justify-center overflow-hidden rounded-md border border-black bg-azul text-fondo select-none active:bg-ambar"
-                  aria-label={carril.nombre}
-                  onPointerDown={() => tocar(i)}
-                >
-                  <span class="max-w-full truncate text-xs font-bold">{carril.nombre}</span>
-                  <span class="text-[0.65rem]">{etiquetaTecla(codigoDe(carril, i))}</span>
-                </button>
+              )}
+              <Pads carriles={actual.carriles} codigoDe={codigoDe} alTocar={tocar} base={pads} />
+            </>
+          ) : (
+            <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              <div class="m-auto w-full max-w-md rounded-2xl border border-white/15 bg-fondo/85 p-4 backdrop-blur-sm">
+                {estado === 'fin' && actual ? (
+                  <Resultado
+                    objetivos={actual.objetivos}
+                    deMas={actual.deMas}
+                    marcador={actual.marcador}
+                    record={record}
+                    fallos={bpm ? peores(actual.objetivos, inicios()) : []}
+                    alRepetir={() => void empezar()}
+                    alAjustar={() => setEstado('ajustes')}
+                  />
+                ) : (
+                  <AjustesPractica
+                    ajustes={ajustes}
+                    alCambiar={setAjustes}
+                    porCompas={!!bpm}
+                    maximo={maximo}
+                    record={record}
+                    alEmpezar={() => {
+                      setVuelta(null);
+                      void empezar();
+                    }}
+                  />
+                )}
               </div>
-            ))}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </dialog>
     </>
   );
