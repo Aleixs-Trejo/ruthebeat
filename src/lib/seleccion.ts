@@ -1,6 +1,6 @@
 import { PIEZAS, type IdPieza } from './bateria';
 import { esDelPiano, MIDI_MAX, MIDI_MIN } from './piano';
-import { COMPASES_MAXIMOS, encajar, fijarCompases, partesDe, type Casilla, type Secuencia } from './secuencia';
+import { alargar, celdasDe, COMPASES_MAXIMOS, encajar, fijarCompases, partesDe, type Casilla, type Secuencia } from './secuencia';
 
 // Batería: el lugar en PIEZAS. Teclado: -midi, porque lo agudo va arriba.
 export const filaDe = ({ pieza, midi }: { pieza?: IdPieza; midi?: number }) => (pieza ? PIEZAS.findIndex(p => p.id === pieza) : -midi!);
@@ -94,4 +94,18 @@ export const conGolpe = (s: Secuencia, elegidas: Casilla[], cambio: Pick<Casilla
     return nueva;
   });
   return { secuencia: { ...s, casillas }, notas };
+};
+
+// Una casilla más o menos a cada nota elegida; no pasa de la siguiente ni baja de una.
+export const estirar = (s: Secuencia, notas: Casilla[], sentido: 1 | -1) => {
+  const celdas = celdasDe(s);
+  let secuencia = s;
+  const nuevas = notas.map(n => {
+    const lugar = { midi: n.midi, pieza: n.pieza, paso: n.paso };
+    const ultima = celdas.findLastIndex(c => c.paso < n.paso + n.largo);
+    const destino = celdas[ultima + sentido];
+    if (destino && destino.paso >= n.paso) secuencia = alargar(secuencia, lugar, destino.paso);
+    return secuencia.casillas.find(c => c.midi === n.midi && c.pieza === n.pieza && c.paso === n.paso)!;
+  });
+  return { secuencia, notas: nuevas };
 };

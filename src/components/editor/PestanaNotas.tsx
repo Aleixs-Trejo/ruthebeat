@@ -1,5 +1,5 @@
 import { ZoomIn, ZoomOut } from 'lucide-preact';
-import type { Secuencia } from '../../lib/secuencia';
+import { barras, conPedal, type Secuencia } from '../../lib/secuencia';
 import { BOTON, BOTON_ICONO } from '../estilos';
 import { ControlesGolpe, type Golpe } from './ControlesGolpe';
 import { ControlesSeleccion, type Seleccion } from './ControlesSeleccion';
@@ -35,8 +35,8 @@ export const PestanaNotas = ({ bateria, secuencia, cambiar, golpe, teclado, zoom
           type="button"
           class={`${BOTON} ${secuencia.pedal ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
           aria-pressed={!!secuencia.pedal}
-          title="Cada nota sigue sonando hasta el final del compás"
-          onClick={() => cambiar({ secuencia: { ...secuencia, pedal: secuencia.pedal ? undefined : true } })}
+          title="Pisarlo en toda la pista, o quitarlo. Por tramos: en la franja bajo los compases"
+          onClick={() => cambiar({ secuencia: conPedal(secuencia, secuencia.pedal ? [] : barras(secuencia).map(b => [b.inicio, b.inicio + b.largo])) })}
         >
           Pedal
         </button>

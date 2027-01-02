@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { IdPieza } from '../lib/bateria';
 import { alargar, alternar, barras, casillaEn, celdasDe, COMPASES_MAXIMOS, divisionDe, partesDe, tiemposDe, type Casilla, type Division, type Secuencia } from '../lib/secuencia';
 import { notasDeAcorde, type IdAcorde } from '../lib/acordes';
-import { filaDe, frenar, quitar, type Portapapeles, type Recuadro } from '../lib/seleccion';
+import { estirar, filaDe, frenar, quitar, type Portapapeles, type Recuadro } from '../lib/seleccion';
+import { FranjaPedal } from './editor/FranjaPedal';
 import { camaraEn, type Vista } from '../lib/vista';
 import { tramoVisible } from '../lib/tramoVisible';
 
@@ -477,9 +478,10 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
     },
     tecla: (e, fila, paso) => {
       const casilla = casillaEn(secuencia, { midi: fila.midi, paso });
-      if (!teclas || !e.shiftKey || e.key !== 'ArrowRight' || !casilla) return;
+      // Con una selección, las flechas la cambian entera desde el editor.
+      if (!teclas || !e.shiftKey || seleccion.length || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || !casilla) return;
       e.preventDefault();
-      alCambiar(alargar(secuencia, { midi: fila.midi, paso: casilla.paso }, casilla.paso + casilla.largo));
+      alCambiar(estirar(secuencia, [casilla], e.key === 'ArrowRight' ? 1 : -1).secuencia);
     },
   };
 
@@ -576,6 +578,7 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
             }),
           )}
         </div>
+        {teclas && <FranjaPedal secuencia={secuencia} alCambiar={alCambiar} />}
         {filas.map(fila => (
           <FilaCasillas
             key={fila.clave}

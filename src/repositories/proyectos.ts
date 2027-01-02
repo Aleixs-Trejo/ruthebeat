@@ -12,7 +12,7 @@ let conexion: Promise<IDBDatabase> | undefined;
 const abrir = () =>
   (conexion ??= new Promise<IDBDatabase>((listo, fallo) => {
     // Subir la versión no cambia los almacenes: impide que una versión anterior de la app pise lo nuevo.
-    const pedido = indexedDB.open('ruthebeat', 3);
+    const pedido = indexedDB.open('ruthebeat', 4);
     pedido.onupgradeneeded = () => {
       const base = pedido.result;
       if (base.objectStoreNames.contains(PROYECTOS)) return;

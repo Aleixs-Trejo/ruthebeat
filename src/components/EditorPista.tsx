@@ -21,7 +21,7 @@ import { $proyecto, detener, guardarSecuencia } from '../stores/estudio';
 import { avisar } from '../stores/toast';
 import { Cuadricula, type Fila } from './Cuadricula';
 import { VENTANA } from './estilos';
-import { abarcar, conGolpe, copiar, enRecuadro, filaDe, pegar, quitar, todo, type Portapapeles, type Recuadro } from '../lib/seleccion';
+import { abarcar, conGolpe, copiar, estirar, enRecuadro, filaDe, pegar, quitar, todo, type Portapapeles, type Recuadro } from '../lib/seleccion';
 import { ID_ATAJOS } from './Atajos';
 import { BarraEditor } from './editor/BarraEditor';
 import { PestanaCompases } from './editor/PestanaCompases';
@@ -329,6 +329,13 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     colocar(quitar(secuencia, seleccion), copiar(seleccion, recuadro), recuadro.pasoDesde + dPaso, recuadro.filaDesde + dFila);
   };
 
+  const alargarSeleccion = (sentido: 1 | -1) => {
+    if (!seleccion.length) return;
+    const hecho = estirar(secuencia, seleccion, sentido);
+    cambiar({ secuencia: hecho.secuencia });
+    setElegido({ recuadro: abarcar(elegido!.recuadro, hecho.notas), notas: hecho.notas });
+  };
+
   const elegirRedoble = (tipo: NonNullable<Casilla['redoble']>) => {
     if (typeof tipo === 'object') setMedida(tipo);
     setTipoRedoble(tipo);
@@ -380,6 +387,9 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     } else if (e.type === 'keydown' && (e.ctrlKey || e.metaKey) && Object.hasOwn(conControl, tecla)) {
       e.preventDefault();
       if (!e.repeat) conControl[tecla]!();
+    } else if (e.type === 'keydown' && e.shiftKey && !bateria && seleccion.length && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      alargarSeleccion(e.key === 'ArrowRight' ? 1 : -1);
     } else if (e.type === 'keydown' && (e.key === 'Delete' || e.key === 'Backspace') && seleccion.length) {
       e.preventDefault();
       borrar();
@@ -488,6 +498,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
                   empezarPegado,
                   duplicar,
                   borrar,
+                  ...(!bateria && { estirar: alargarSeleccion }),
                 }}
               />
             )}

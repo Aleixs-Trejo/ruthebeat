@@ -11,7 +11,7 @@ const ATAJOS = [
   ['Flechas, Inicio, Fin', 'Moverse por la cuadrícula'],
   ['Enter', 'Poner o quitar la nota'],
   ['Clic derecho', 'Borrar una nota'],
-  ['Shift + flecha derecha', 'Alargar una nota'],
+  ['Shift + flechas', 'Alargar o acortar la nota o la selección'],
   ['Ctrl + Z / Y', 'Deshacer y rehacer'],
   ['Esc', 'Cancelar o cerrar'],
   ['?', 'Ver estos atajos'],

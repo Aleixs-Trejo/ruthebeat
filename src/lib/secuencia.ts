@@ -1,6 +1,7 @@
 import { PIEZAS, type IdPieza } from './bateria';
 import { barrasDe, limpiarMapa, type Mapa } from './compas';
 import type { Nota } from './notas';
+import { finDePedal, ponerTramo, recortarTramos, type Tramo } from './pedal';
 import { esDelPiano } from './piano';
 
 // El tiempo se mide en 12 partes: caben semicorcheas (3), tresillos (4) y seisillos (2).
@@ -50,8 +51,8 @@ export interface Secuencia {
   compas?: Mapa;
   // Variar apenas tiempo y fuerza al sonar; las casillas no cambian.
   humanizar?: true;
-  // Teclado: cada nota suena hasta el final de su compás, como con el pedal del piano.
-  pedal?: true;
+  // Teclado: dónde está pisado el pedal del piano.
+  pedal?: Tramo[];
 }
 
 type Lugar = Omit<Casilla, 'largo'>;
@@ -59,8 +60,17 @@ type Lugar = Omit<Casilla, 'largo'>;
 export const secuenciaVacia = (): Secuencia => ({ compases: 1, casillas: [], partes: 12 });
 
 // Antes se guardaba en semicorcheas.
-export const actualizar = (s: Secuencia): Secuencia =>
-  s.partes === 12 ? s : { ...s, partes: 12, casillas: s.casillas.map(c => c && { ...c, paso: c.paso * 3, largo: c.largo * 3 }) };
+export const actualizar = (s: Secuencia): Secuencia => {
+  const nueva: Secuencia = s.partes === 12 ? s : { ...s, partes: 12, casillas: s.casillas.map(c => c && { ...c, paso: c.paso * 3, largo: c.largo * 3 }) };
+  // Antes era un interruptor: se soltaba al final de cada compás.
+  return (nueva.pedal as unknown) === true ? { ...nueva, pedal: barras(nueva).map(b => [b.inicio, b.inicio + b.largo]) } : nueva;
+};
+
+// Sin tramos no queda ni la clave.
+export const conPedal = <T extends Secuencia>(s: T, tramos: Tramo[]): T => {
+  const { pedal: _, ...resto } = s;
+  return (tramos.length ? { ...resto, pedal: tramos } : resto) as T;
+};
 
 // Se piden una vez por nota: con cientos de compases, rehacerlas cada vez traba.
 const calculadas = new WeakMap<Secuencia, ReturnType<typeof barrasDe>>();
@@ -204,7 +214,17 @@ export const reacomodar = (s: Secuencia, mapa: Mapa | undefined) => {
     if (!c.pieza && largo < c.largo) pierde = true;
     return [{ ...c, paso, largo: c.pieza ? c.largo : largo }];
   });
-  const base = conDivisiones({ ...s, compas }, divisiones);
+  // Cada trozo de pedal se queda en su compás, a la misma distancia del inicio.
+  let pedal: Tramo[] = [];
+  antes.forEach((barra, i) => {
+    for (const [a, b] of s.pedal ?? []) {
+      const desde = Math.max(a, barra.inicio) - barra.inicio;
+      const hasta = Math.min(b, barra.inicio + barra.largo) - barra.inicio;
+      const hacia = despues[i]!;
+      if (hasta > desde && desde < hacia.largo) pedal = ponerTramo(pedal, hacia.inicio + desde, hacia.inicio + Math.min(hasta, hacia.largo));
+    }
+  });
+  const base = conPedal(conDivisiones({ ...s, compas }, divisiones), pedal);
   if (!compas) delete base.compas;
   const final = partesDe(base);
   const encajadas = encajar(base, movidas.map(c => ({ ...c, largo: Math.min(c.largo, final - c.paso) })));
@@ -225,7 +245,7 @@ export const fijarCompases = (s: Secuencia, compases: number): Secuencia => {
   const casillas = s.casillas.filter(c => c.paso < fin)
     // La que cabe entera se conserva tal cual: la selección la reconoce.
     .map(c => (c.paso + c.largo > fin ? { ...c, largo: fin - c.paso } : c));
-  return conDivisiones({ ...s, compases: nuevos, casillas }, Object.fromEntries(Object.entries(s.divisiones ?? {}).filter(([t]) => Number(t) < tiempos)));
+  return conDivisiones(conPedal({ ...s, compases: nuevos, casillas }, recortarTramos(s.pedal ?? [], fin)), Object.fromEntries(Object.entries(s.divisiones ?? {}).filter(([t]) => Number(t) < tiempos)));
 };
 
 // Reparte cada tiempo de 4 casillas: la primera mitad se estira hasta, como mucho, dos tercios (tresillo).
@@ -275,13 +295,12 @@ export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number
     for (let previa; (previa = terminaEn.get(`${c.pieza}:${c.redoble}:${cabeza.paso}`)) && previa.paso < cabeza.paso; ) cabeza = previa;
     return cabeza;
   };
-  // Hasta dónde deja el pedal: el final del compás o la siguiente vez que suena la misma nota.
-  const compases = s.pedal ? barras(s) : [];
-  const conPedal = (c: Casilla) => {
-    const barra = compases.findLast(b => b.inicio <= c.paso);
-    if (!barra) return 0;
+  // Hasta dónde deja el pedal: donde se suelta o la siguiente vez que suena la misma nota.
+  const sostenida = (c: Casilla) => {
+    const suelta = finDePedal(s.pedal, c.paso);
+    if (!suelta) return 0;
     const otra = validas.find(x => x.midi === c.midi && x.paso > c.paso);
-    return Math.min(barra.inicio + barra.largo, otra?.paso ?? Infinity);
+    return Math.min(suelta, otra?.paso ?? Infinity, partesDe(s));
   };
   return validas
     .flatMap((c): Nota | Nota[] => {
@@ -334,7 +353,7 @@ export const notasDe = (s: Secuencia, origen: 'teclado' | 'bateria', bpm: number
         const previo = Math.max(0, golpe.inicio - FLAME.antes);
         return [{ ...golpe, inicio: previo, fuerza: golpe.fuerza * FLAME.fuerza }, { ...golpes[0]!, inicio: Math.max(golpe.inicio, previo + FLAME.antes) }, ...golpes.slice(1)];
       }
-      const fin = sonarEn(Math.max(c.paso + Math.max(1, Math.min(c.largo, partesDe(s) - c.paso)), conPedal(c)));
+      const fin = sonarEn(Math.max(c.paso + Math.max(1, Math.min(c.largo, partesDe(s) - c.paso)), sostenida(c)));
       const fuerza = c.fuerza !== 1 && FUERZAS.some(f => f.valor === c.fuerza) ? { fuerza: c.fuerza } : {};
       return { inicio: Math.max(0, inicio * parte + desvio), duracion: (fin - inicio) * parte, midi: c.midi, ...fuerza, ...matiz };
     });
@@ -358,6 +377,7 @@ export const copiarCompases = (s: Secuencia, desde: number, hasta: number, veces
   const divisiones = { ...s.divisiones };
   const copiadas: Casilla[] = [];
   let recorta = false;
+  let pedal = s.pedal ?? [];
   for (let destino = ultimo; destino < fin; destino++) {
     const origen = primero - 1 + ((destino - ultimo) % tramo);
     const de = todas[origen]!;
@@ -367,6 +387,13 @@ export const copiarCompases = (s: Secuencia, desde: number, hasta: number, veces
       if (division) divisiones[primerTiempo[destino]! + k] = division;
       else delete divisiones[primerTiempo[destino]! + k];
     });
+    // El pedal del compás copiado reemplaza al del destino.
+    pedal = ponerTramo(pedal, a.inicio, a.inicio + a.largo).filter(([x, y]) => x !== a.inicio || y !== a.inicio + a.largo);
+    for (const [x, y] of s.pedal ?? []) {
+      const desde = Math.max(x, de.inicio) - de.inicio;
+      const hasta = Math.min(y, de.inicio + de.largo, de.inicio + a.largo) - de.inicio;
+      if (hasta > desde) pedal = ponerTramo(pedal, a.inicio + desde, a.inicio + hasta);
+    }
     for (const c of s.casillas.filter(c => c.paso >= de.inicio && c.paso < de.inicio + de.largo)) {
       const dentro = c.paso - de.inicio;
       if (dentro >= a.largo) {
@@ -379,7 +406,7 @@ export const copiarCompases = (s: Secuencia, desde: number, hasta: number, veces
       copiadas.push({ ...c, paso, largo: Math.min(c.largo, limite - paso) });
     }
   }
-  const nueva = conDivisiones(largo, divisiones);
+  const nueva = conPedal(conDivisiones(largo, divisiones), pedal);
   const quedan = s.casillas.filter(c => c.paso < corte || c.paso >= tope).map(c => (c.paso < corte ? { ...c, largo: Math.min(c.largo, corte - c.paso) } : c));
   const encajadas = encajar(nueva, copiadas);
   return {

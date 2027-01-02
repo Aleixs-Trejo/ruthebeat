@@ -11,7 +11,10 @@ export const test = base.extend({
 });
 
 // Antes de esto, los clics caen en una página que todavía no responde.
-export const hidratada = (page: Page) => expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+export const hidratada = async (page: Page) => {
+  await page.waitForLoadState('load');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+};
 
 export const sinDesborde = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

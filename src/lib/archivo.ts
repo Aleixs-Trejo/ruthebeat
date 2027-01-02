@@ -7,6 +7,7 @@ import { leerEfectos } from './efectos';
 import { INSTRUMENTOS } from './instrumentos';
 import { PISTAS_MAXIMAS, type Pista, type Proyecto } from './proyecto';
 import { actualizar, COMPASES_MAXIMOS, type Secuencia, MEDIDA, type Redoble } from './secuencia';
+import type { Tramo } from './pedal';
 
 export interface AudioGuardado {
   // La pista a la que pertenece.
@@ -104,6 +105,16 @@ const leerDivisiones = (v: any, tiempos: number) => {
   return { ...v } as Secuencia['divisiones'];
 };
 
+// Los archivos de antes traen un interruptor; `actualizar` lo convierte.
+const leerPedal = (v: any, fin: number): Tramo[] =>
+  v === true
+    ? (v as unknown as Tramo[])
+    : lista(v, NOTAS_MAXIMAS).map(t => {
+        exigir(Array.isArray(t) && t.length === 2);
+        const desde = entero((t as any)[0], 0, fin - 1);
+        return [desde, entero((t as any)[1], desde + 1, fin)];
+      });
+
 const leerRedoble = (v: any): Redoble =>
   typeof v === 'object'
     ? limpio({
@@ -125,7 +136,7 @@ const leerSecuencia = (s: any): Secuencia => {
     compases,
     compas,
     humanizar: siHay(s.humanizar, v => uno(v, [true] as const)),
-    pedal: siHay(s.pedal, v => uno(v, [true] as const)),
+    pedal: siHay(s.pedal, v => leerPedal(v, ultima)),
     divisiones: siHay(s.divisiones, v => leerDivisiones(v, barras.flatMap(b => b.tiempos).length)),
     casillas: lista(s.casillas, NOTAS_MAXIMAS).map(c =>
       limpio({

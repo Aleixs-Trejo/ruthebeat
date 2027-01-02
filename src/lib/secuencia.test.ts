@@ -170,7 +170,7 @@ test('el redoble a medida llena su casilla y acentúa el extremo elegido', () =>
 
 test('con pedal la nota dura hasta el final del compás o hasta que se repite', () => {
   const casillas = [{ paso: 0, largo: 3, midi: 60 }, { paso: 12, largo: 3, midi: 64 }, { paso: 24, largo: 3, midi: 60 }, { paso: 48, largo: 3, midi: 60 }];
-  const notas = notasDe({ compases: 2, partes: 12, pedal: true, casillas }, 'teclado', 120);
+  const notas = notasDe({ compases: 2, partes: 12, pedal: [[0, 48], [48, 96]], casillas }, 'teclado', 120);
   // A 120 BPM un compás de 4/4 dura 2 s.
   expect(notas.map(n => +n.duracion.toFixed(3))).toEqual([1, 1.5, 1, 2]);
 });
