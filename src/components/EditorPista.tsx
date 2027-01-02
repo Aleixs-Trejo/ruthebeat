@@ -1,32 +1,34 @@
-import { ChevronsRight, Eraser, Hand, LoaderCircle, LocateFixed, Metronome, Minus, Music, ZoomIn, ZoomOut, Ruler, SlidersHorizontal, Pause, Play, Plus, Redo2, Repeat, Settings2, Undo2, X, Check } from 'lucide-preact';
+import { Music, Ruler, SlidersHorizontal } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { activarAudio } from '../audio/motor';
 import { cargarMuestras, fijarKit, tocar } from '../audio/bateria';
 import { iniciarClics } from '../audio/pista';
 import { prepararBucle, sonarDesde, sonarNota } from '../audio/bucle';
 import { clicsDe, clicsEnBucle } from '../lib/cancion';
-import { KITS, leerKit, PIEZAS } from '../lib/bateria';
-import { leerEfectos, type EstadoEfectos } from '../lib/efectos';
+import { KITS, PIEZAS } from '../lib/bateria';
+import { leerEfectos } from '../lib/efectos';
 import { escribirBorrador, leerBorrador } from '../lib/borrador';
 import { crearHistorial, deshacer, iguales, registrar, rehacer } from '../lib/historial';
-import { INSTRUMENTO_INICIAL, INSTRUMENTOS, leerInstrumento, octavaDe } from '../lib/instrumentos';
-import { patronesPara, ponerPatron, type Patron } from '../lib/patrones';
-import { ACORDES, type IdAcorde } from '../lib/acordes';
-import { ESCALAS, lugarEnEscala, type IdEscala } from '../lib/escalas';
+import { INSTRUMENTO_INICIAL, octavaDe } from '../lib/instrumentos';
+import { ponerPatron, type Patron } from '../lib/patrones';
+import { type IdAcorde } from '../lib/acordes';
+import { lugarEnEscala, type IdEscala } from '../lib/escalas';
 import { nombreNota } from '../lib/piano';
 import type { Pista } from '../lib/proyecto';
-import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, compasesEscritos, copiarCompases, dividir, fijarCompases, FUERZAS, limpiarCompases, secuenciaVacia, type Casilla, type Division, type Secuencia, MEDIDA, type Medida } from '../lib/secuencia';
+import { casillasFuera, partesDe, tiemposDe, COMPASES_MAXIMOS, copiarCompases, dividir, fijarCompases, secuenciaVacia, type Casilla, type Division, type Secuencia, type Medida } from '../lib/secuencia';
 import type { Vista } from '../lib/vista';
 import { confirmar } from '../stores/confirmacion';
 import { $proyecto, detener, guardarSecuencia } from '../stores/estudio';
 import { avisar } from '../stores/toast';
 import { Cuadricula, type Fila } from './Cuadricula';
-import { BOTON, BOTON_ICONO, VENTANA } from './estilos';
+import { VENTANA } from './estilos';
 import { abarcar, conGolpe, copiar, enRecuadro, filaDe, pegar, quitar, todo, type Portapapeles, type Recuadro } from '../lib/seleccion';
-import { Atajos, ID_ATAJOS } from './Atajos';
-import { PanelEfectos } from './PanelEfectos';
+import { ID_ATAJOS } from './Atajos';
+import { BarraEditor } from './editor/BarraEditor';
+import { PestanaCompases } from './editor/PestanaCompases';
+import { PestanaNotas } from './editor/PestanaNotas';
+import { PestanaSonido } from './editor/PestanaSonido';
+import { ZOOMS } from './editor/estilos';
 import { Pestanas } from './Pestanas';
-import { VentanaTramo } from './VentanaTramo';
 
 const filasDe = (bateria: boolean, octava: number, octavas: number, tonica: number, escala: IdEscala | ''): Fila[] =>
   bateria
@@ -41,30 +43,13 @@ const filasDe = (bateria: boolean, octava: number, octavas: number, tonica: numb
 // Lo copiado se conserva al abrir otra pista del mismo tipo.
 const copiado: Partial<Record<'teclado' | 'bateria', Portapapeles>> = {};
 
-const MODOS: { valor: Division | null; nombre: string }[] = [
-  { valor: null, nombre: 'Mover línea' },
-  { valor: 4, nombre: 'Semicorcheas' },
-  { valor: 3, nombre: 'Tresillo' },
-  { valor: 6, nombre: 'Seisillo' },
-];
-
 const PESTANAS = [
   { id: 'notas' as const, nombre: 'Notas', Icono: Music },
   { id: 'compases' as const, nombre: 'Compases', Icono: Ruler },
   { id: 'sonido' as const, nombre: 'Sonido', Icono: SlidersHorizontal },
 ];
 
-const ZOOMS = [0.5, 0.75, 1, 1.5, 2];
-
-const SELECTOR = 'min-h-10 min-w-0 cursor-pointer rounded-md border border-black bg-turquesa px-2 font-bold text-fondo';
-
 // La pista llega sin guardar si es nueva: solo existe al pulsar Guardar.
-const VISTAS: { valor: Vista; nombre: string; Icono: typeof Check }[] = [
-  { valor: 'saltos', nombre: 'Seguir por saltos', Icono: ChevronsRight },
-  { valor: 'continuo', nombre: 'Seguir continuo', Icono: LocateFixed },
-  { valor: 'libre', nombre: 'Moverme libre', Icono: Hand },
-];
-
 export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerrar }: { pista: Pista; nueva: boolean; bpm: number; swing: number; marcaInicial?: number; alCerrar: () => void }) => {
   const [inicial] = useState(() => ({ ...pista, secuencia: pista.secuencia ?? secuenciaVacia(), efectos: leerEfectos(JSON.stringify(pista.efectos ?? null)) }));
   // Las pistas nuevas cambian de id cada vez: su borrador va por proyecto y tipo.
@@ -412,8 +397,6 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
     };
   }, []);
 
-  const flecha = `${BOTON_ICONO} bg-tecla-clara text-fondo`;
-
   const cambiarPestana = (nueva: (typeof PESTANAS)[number]['id']) => {
     // Un modo activado en una pestaña que ya no se ve confundiría.
     setModo(null);
@@ -457,372 +440,72 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
           onInput={e => renombrar(e.currentTarget.value)}
         />
 
-        <div class="sticky -top-3 z-30 flex justify-between gap-1 bg-panel py-2 sm:gap-2 corto:-top-1 corto:py-1 [@media(min-height:500px)]:-top-6">
-          <div class="flex min-w-0 flex-wrap gap-1 py-0.5 sm:gap-2">
-            <button type="button" class={`${BOTON} justify-center bg-turquesa text-fondo !px-2.5 sm:!px-3 sm:min-w-36`} title="Barra espaciadora" onClick={alternarEscucha}>
-              {!escuchando ? <Play aria-hidden="true" size={18} /> : generando ? <LoaderCircle aria-hidden="true" size={18} class="animate-spin motion-reduce:animate-none" /> : <Pause aria-hidden="true" size={18} />}
-              <span class="sr-only sm:not-sr-only">{!escuchando ? 'Escuchar' : generando ? 'Generando…' : 'Pausar'}</span>
-            </button>
-            <button
-              type="button"
-              class={`${BOTON_ICONO} ${metronomo ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`}
-              aria-label="Metrónomo"
-              title="Metrónomo"
-              aria-pressed={metronomo}
-              onClick={() => {
-                void activarAudio();
-                setMetronomo(!metronomo);
-              }}
-            >
-              <Metronome aria-hidden="true" size={18} />
-            </button>
-            {/* En el teléfono, un solo botón que rota: los tres no entran en la fila. */}
-            {(() => {
-              const actual = VISTAS.findIndex(v => v.valor === vista);
-              const { nombre, Icono } = VISTAS[actual]!;
-              return (
-                <button type="button" class={`${BOTON_ICONO} bg-turquesa text-fondo sm:hidden`} aria-label={`${nombre}. Cambiar vista`} title={nombre} onClick={() => setVista(VISTAS[(actual + 1) % VISTAS.length]!.valor)}>
-                  <Icono aria-hidden="true" size={18} />
-                </button>
-              );
-            })()}
-            <div role="group" aria-label="Vista al escuchar" class="hidden gap-0.5 sm:flex">
-              {VISTAS.map(({ valor, nombre, Icono }) => (
-                <button key={nombre} type="button" class={`${BOTON_ICONO} ${vista === valor ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`} aria-label={nombre} title={nombre} aria-pressed={vista === valor} onClick={() => setVista(valor)}>
-                  <Icono aria-hidden="true" size={18} />
-                </button>
-              ))}
-            </div>
-            {vista === 'continuo' && (
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                class="h-10 w-24 cursor-pointer accent-turquesa"
-                aria-label="Posición de la línea en la pantalla"
-                title="Dónde queda la línea: izquierda, centro o derecha"
-                value={lugar}
-                onInput={e => setLugar(Number(e.currentTarget.value))}
-              />
-            )}
-            <div class="hidden sm:contents corto:hidden">
-              <Atajos />
-            </div>
-            <button type="button" class={flecha} aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!historial.pasado.length} onClick={() => recorrer(deshacer)}>
-              <Undo2 aria-hidden="true" size={18} />
-            </button>
-            <button type="button" class={flecha} aria-label="Rehacer" title="Rehacer (Ctrl+Y)" disabled={!historial.futuro.length} onClick={() => recorrer(rehacer)}>
-              <Redo2 aria-hidden="true" size={18} />
-            </button>
-            <button
-              type="button"
-              class={`${BOTON_ICONO} hidden corto:flex ${herramientas ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`}
-              aria-label="Herramientas"
-              title="Herramientas"
-              aria-expanded={herramientas}
-              onClick={() => setHerramientas(!herramientas)}
-            >
-              <Settings2 aria-hidden="true" size={18} />
-            </button>
-          </div>
-          <div class="flex shrink-0 gap-1 self-start py-0.5 sm:gap-2">
-            <button type="button" class={`${BOTON} bg-tecla-clara text-fondo !px-2.5 sm:!px-3`} aria-label="Cancelar" title="Cancelar" disabled={guardando} onClick={cancelar}>
-              <X aria-hidden="true" size={18} class="sm:hidden" />
-              <span class="hidden sm:inline">Cancelar</span>
-            </button>
-            <button type="button" class={`${BOTON} bg-ambar text-fondo !px-2.5 sm:!px-3`} aria-label="Guardar" title="Guardar" disabled={guardando} onClick={guardar}>
-              {guardando ? <LoaderCircle aria-hidden="true" size={18} class="animate-spin motion-reduce:animate-none sm:hidden" /> : <Check aria-hidden="true" size={18} class="sm:hidden" />}
-              <span class="hidden sm:inline">{guardando ? 'Preparando…' : 'Guardar'}</span>
-            </button>
-          </div>
-        </div>
+        <BarraEditor
+          escuchando={escuchando}
+          generando={generando}
+          alEscuchar={alternarEscucha}
+          metronomo={metronomo}
+          setMetronomo={setMetronomo}
+          vista={vista}
+          setVista={setVista}
+          lugar={lugar}
+          setLugar={setLugar}
+          hayDeshacer={!!historial.pasado.length}
+          hayRehacer={!!historial.futuro.length}
+          alDeshacer={() => recorrer(deshacer)}
+          alRehacer={() => recorrer(rehacer)}
+          herramientas={herramientas}
+          setHerramientas={setHerramientas}
+          guardando={guardando}
+          alCancelar={cancelar}
+          alGuardar={guardar}
+        />
 
         <div class={plegado}>
           <Pestanas etiqueta="Herramientas" pestanas={PESTANAS} activa={pestana} alCambiar={cambiarPestana}>
             {pestana === 'notas' && (
-              <div class="flex items-center gap-2 overflow-x-auto p-0.5 text-sm *:shrink-0 sm:flex-wrap">
-                <div role="group" aria-label="Fuerza" class="flex flex-wrap gap-1">
-                  {FUERZAS.filter(f => bateria || f.valor >= 0.5).map(f => (
-                    <button key={f.valor} type="button" class={`${BOTON} ${fuerza === f.valor ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`} aria-pressed={fuerza === f.valor} onClick={() => {
-                      setFuerza(f.valor);
-                      golpear({ fuerza: f.valor });
-                    }}>
-                      {f.nombre}
-                    </button>
-                  ))}
-                  {bateria && (
-                    <>
-                      <button
-                        type="button"
-                        class={`${BOTON} ${flame ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
-                        aria-pressed={flame}
-                        title="Un golpe suave justo antes"
-                        onClick={() => {
-                          setFlame(!flame);
-                          golpear({ flame: !flame });
-                        }}
-                      >
-                        Flame
-                      </button>
-                      <button
-                        type="button"
-                        class={`${BOTON} ${redoble ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
-                        aria-pressed={redoble}
-                        title="Rebotes de baqueta"
-                        onClick={() => {
-                          setRedoble(!redoble);
-                          golpear({ redoble: redoble ? undefined : tipoRedoble });
-                        }}
-                      >
-                        Redoble
-                      </button>
-                      {redoble && (
-                        <>
-                          <select
-                            class={SELECTOR}
-                            aria-label="Tipo de redoble"
-                            value={typeof tipoRedoble === 'object' ? 'medida' : tipoRedoble === true ? 'normal' : tipoRedoble}
-                            onChange={e => {
-                              const elegido = e.currentTarget.value;
-                              elegirRedoble(elegido === 'medida' ? medida : elegido === 'cerrado' ? elegido : true);
-                            }}
-                          >
-                            <option value="cerrado">Cerrado</option>
-                            <option value="normal">Medio</option>
-                            <option value="medida">A medida</option>
-                          </select>
-                          {typeof tipoRedoble === 'object' && (
-                            <>
-                              {(['golpes', 'acento'] as const).map(campo => (
-                                <label key={campo} class="flex items-center gap-2">
-                                  {campo === 'golpes' ? 'Golpes' : 'Acento %'}
-                                  <input
-                                    key={medida[campo]}
-                                    type="number"
-                                    inputMode="numeric"
-                                    {...MEDIDA[campo]}
-                                    class="min-h-10 w-16 rounded-md border border-black bg-fondo px-2 text-right text-base tabular-nums"
-                                    defaultValue={medida[campo]}
-                                    onFocus={e => e.currentTarget.value === '0' && (e.currentTarget.value = '')}
-                                    onBlur={e => {
-                                      const { min, max } = MEDIDA[campo];
-                                      const valor = Math.min(max, Math.max(min, Math.round(Number(e.currentTarget.value)) || min));
-                                      e.currentTarget.value = String(valor);
-                                      if (valor !== medida[campo]) elegirRedoble({ ...medida, [campo]: valor });
-                                    }}
-                                    onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-                                  />
-                                </label>
-                              ))}
-                              <select
-                                class={SELECTOR}
-                                aria-label="Extremo acentuado"
-                                value={medida.final ? 'final' : 'inicio'}
-                                onChange={e => elegirRedoble({ ...medida, final: e.currentTarget.value === 'final' ? true : undefined })}
-                              >
-                                <option value="inicio">Acento al inicio</option>
-                                <option value="final">Acento al final</option>
-                              </select>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  class={`${BOTON} ${secuencia.humanizar ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
-                  aria-pressed={!!secuencia.humanizar}
-                  title="Toda la pista suena menos mecánica: tiempo y fuerza varían apenas"
-                  onClick={() => cambiar({ secuencia: { ...secuencia, humanizar: secuencia.humanizar ? undefined : true } })}
-                >
-                  Humanizar
-                </button>
-                {!bateria && (
-                  <button
-                    type="button"
-                    class={`${BOTON} ${secuencia.pedal ? 'bg-ambar text-fondo' : 'bg-fondo text-white'}`}
-                    aria-pressed={!!secuencia.pedal}
-                    title="Cada nota sigue sonando hasta el final del compás"
-                    onClick={() => cambiar({ secuencia: { ...secuencia, pedal: secuencia.pedal ? undefined : true } })}
-                  >
-                    Pedal
-                  </button>
-                )}
-                {!bateria && (
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" class={flecha} aria-label="Bajar octava" disabled={grave <= 1} onClick={() => setOctava(grave - 1)}>
-                      <Minus aria-hidden="true" size={18} />
-                    </button>
-                    <span>{octavas === 1 ? `Octava ${grave}` : `Octavas ${grave} y ${grave + 1}`}</span>
-                    <button type="button" class={flecha} aria-label="Subir octava" disabled={grave >= 8 - octavas} onClick={() => setOctava(grave + 1)}>
-                      <Plus aria-hidden="true" size={18} />
-                    </button>
-                    <button type="button" class={`${BOTON} ${octavas === 2 ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`} aria-pressed={octavas === 2} onClick={() => setOctavas(3 - octavas)}>
-                      2 octavas
-                    </button>
-                    <select class={SELECTOR} aria-label="Escala" value={escala} onChange={e => setEscala(e.currentTarget.value as IdEscala | '')}>
-                      <option value="">Sin escala</option>
-                      {Object.entries(ESCALAS).map(([id, { nombre }]) => (
-                        <option key={id} value={id}>{nombre}</option>
-                      ))}
-                    </select>
-                    <select class={SELECTOR} aria-label="Acorde" value={acorde} onChange={e => setAcorde(e.currentTarget.value as IdAcorde | '')}>
-                      <option value="">Nota sola</option>
-                      {Object.entries(ACORDES).map(([id, { nombre }]) => (
-                        <option key={id} value={id}>{nombre}</option>
-                      ))}
-                    </select>
-                    {escala && (
-                      <select class={SELECTOR} aria-label="Nota base de la escala" value={tonica} onChange={e => setTonica(Number(e.currentTarget.value))}>
-                        {Array.from({ length: 12 }, (_, i) => (
-                          <option key={i} value={i}>{nombreNota(60 + i).slice(0, -1)}</option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                )}
-                <button type="button" class={`${BOTON_ICONO} bg-fondo text-white disabled:opacity-40`} aria-label="Alejar la cuadrícula" title="Alejar" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>
-                  <ZoomOut aria-hidden="true" size={18} />
-                </button>
-                <button type="button" class={`${BOTON_ICONO} bg-fondo text-white disabled:opacity-40`} aria-label="Acercar la cuadrícula" title="Acercar" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}>
-                  <ZoomIn aria-hidden="true" size={18} />
-                </button>
-                <button
-                  type="button"
-                  class={`${BOTON} ${seleccionando ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`}
-                  aria-pressed={seleccionando}
-                  title="En computadora también con Ctrl + arrastrar"
-                  onClick={() => {
+              <PestanaNotas
+                bateria={bateria}
+                secuencia={secuencia}
+                cambiar={cambiar}
+                golpe={{ fuerza, setFuerza, flame, setFlame, redoble, setRedoble, tipoRedoble, medida, elegirRedoble, golpear }}
+                teclado={{ grave, octavas, setOctava, setOctavas, escala, setEscala, tonica, setTonica, acorde, setAcorde }}
+                zoom={zoom}
+                setZoom={setZoom}
+                seleccion={{
+                  seleccionando,
+                  alSeleccionar: () => {
                     setSeleccionando(!seleccionando);
                     setModo(null);
                     setElegido(null);
                     setPegando(undefined);
-                  }}
-                >
-                  Seleccionar
-                </button>
-                {(seleccionando || seleccion.length > 0 || pegando || copiado[origen]) && (
-                  <div role="group" aria-label="Notas seleccionadas" class="flex flex-wrap items-center gap-1 sm:ml-2">
-                    {[
-                      { nombre: 'Copiar', atajo: 'Ctrl+C', hacer: copia, falta: !seleccion.length },
-                      { nombre: 'Cortar', atajo: 'Ctrl+X', hacer: cortar, falta: !seleccion.length },
-                      { nombre: 'Pegar', atajo: 'Ctrl+V', hacer: empezarPegado, falta: !copiado[origen] },
-                      { nombre: 'Duplicar', atajo: 'Ctrl+B', hacer: duplicar, falta: !seleccion.length },
-                      { nombre: 'Borrar', atajo: 'Supr', hacer: borrar, falta: !seleccion.length },
-                    ].map(a => (
-                      <button key={a.nombre} type="button" class={`${BOTON} bg-tecla-clara text-fondo`} title={a.atajo} disabled={a.falta} onClick={() => a.hacer()}>
-                        {a.nombre}
-                      </button>
-                    ))}
-                    {pegando && <span class="text-white/70">Toca dónde pegar.</span>}
-                  </div>
-                )}
-              </div>
+                  },
+                  hay: seleccion.length > 0,
+                  hayCopia: !!copiado[origen],
+                  pegando: !!pegando,
+                  copia,
+                  cortar,
+                  empezarPegado,
+                  duplicar,
+                  borrar,
+                }}
+              />
             )}
             {pestana === 'compases' && (
-              <div class="flex flex-wrap items-center gap-2 text-sm">
-                <label class="flex items-center gap-2">
-                  Compases
-                  <input
-                    key={secuencia.compases}
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={COMPASES_MAXIMOS}
-                    class="min-h-10 w-16 rounded-md border border-black bg-fondo px-2 text-right text-base tabular-nums"
-                    defaultValue={secuencia.compases}
-                    onBlur={async e => {
-                      const campo = e.currentTarget;
-                      const compases = fijarCompases(secuenciaVacia(), Number(campo.value)).compases;
-                      campo.value = String(compases);
-                      if (compases !== secuencia.compases && !(await cambiarCompases(compases))) campo.value = String(secuencia.compases);
-                    }}
-                    onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-                  />
-                </label>
-                <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} disabled={secuencia.compases >= COMPASES_MAXIMOS} onClick={() => cambiarCompases(secuencia.compases + 1)}>
-                  <Plus aria-hidden="true" size={18} />
-                  Compás
-                </button>
-                {bateria && patronesPara(secuencia).length > 0 && (
-                  <select
-                    class={SELECTOR}
-                    aria-label="Patrón de partida"
-                    value=""
-                    onChange={e => {
-                      const campo = e.currentTarget;
-                      const patron = patronesPara(secuencia).find(p => p.id === campo.value);
-                      campo.value = '';
-                      if (patron) void usarPatron(patron);
-                    }}
-                  >
-                    <option value="" disabled>Patrón…</option>
-                    {patronesPara(secuencia).map(p => (
-                      <option key={p.id} value={p.id}>{p.nombre}</option>
-                    ))}
-                  </select>
-                )}
-                <VentanaTramo
-                  nombre="Repetir"
-                  titulo="Copiar a continuación"
-                  Icono={Repeat}
-                  compases={secuencia.compases}
-                  propuesto={compasesEscritos(secuencia)}
-                  conVeces
-                  aviso={(desde, hasta, veces) => {
-                    // Mismo tope que al copiar: no pasar de la pista más larga.
-                    const tramo = hasta - desde + 1;
-                    const copias = Math.min(veces, Math.floor((COMPASES_MAXIMOS - hasta) / tramo));
-                    return copias < 1 ? `No caben más: el máximo son ${COMPASES_MAXIMOS} compases.` : `La copia quedará del compás ${hasta + 1} al ${hasta + copias * tramo}.`;
-                  }}
-                  alAceptar={repetir}
-                />
-                <VentanaTramo
-                  nombre="Limpiar"
-                  titulo="Borrar notas"
-                  Icono={Eraser}
-                  compases={secuencia.compases}
-                  propuesto={secuencia.compases}
-                  aviso={(desde, hasta) => `Se borrarán las notas del compás ${desde} al ${hasta}${hasta === secuencia.compases ? ' (el final)' : ''}.`}
-                  alAceptar={(desde, hasta) => cambiar({ secuencia: limpiarCompases(secuencia, desde, hasta) })}
-                />
-                <div role="group" aria-label="Qué hace la regla" class="flex flex-wrap items-center gap-1">
-                  {MODOS.map(m => (
-                    <button key={m.nombre} type="button" class={`${BOTON} ${!seleccionando && modo === m.valor ? 'bg-turquesa text-fondo' : 'bg-fondo text-white'}`} aria-pressed={!seleccionando && modo === m.valor} onClick={() => {
-                      setModo(m.valor);
-                      setSeleccionando(false);
-                    }}>
-                      {m.nombre}
-                    </button>
-                  ))}
-                  {modo && <span class="text-white/70">Toca los números de arriba de la cuadrícula.</span>}
-                </div>
-              </div>
+              <PestanaCompases
+                bateria={bateria}
+                secuencia={secuencia}
+                cambiar={cambiar}
+                cambiarCompases={cambiarCompases}
+                repetir={repetir}
+                usarPatron={usarPatron}
+                seleccionando={seleccionando}
+                setSeleccionando={setSeleccionando}
+                modo={modo}
+                setModo={setModo}
+              />
             )}
-            {pestana === 'sonido' && (
-              <div class="flex flex-wrap items-center gap-2 text-sm">
-                <select
-                  class={SELECTOR}
-                  aria-label={bateria ? 'Kit' : 'Instrumento'}
-                  value={bateria ? borrador.kit : borrador.instrumento}
-                  onChange={e => {
-                    if (bateria) return cambiar({ kit: leerKit(e.currentTarget.value) });
-                    const instrumento = leerInstrumento(e.currentTarget.value);
-                    // Sin notas todavía, la cuadrícula va a la octava del instrumento.
-                    if (!secuencia.casillas.length) setOctava(octavaDe(instrumento));
-                    cambiar({ instrumento });
-                  }}
-                >
-                  {(bateria ? KITS : INSTRUMENTOS).map(o => (
-                    <option key={o.id} value={o.id}>{o.nombre}</option>
-                  ))}
-                </select>
-                <PanelEfectos efectos={borrador.efectos} alCambiar={(efectos: EstadoEfectos) => cambiar({ efectos })} />
-              </div>
-            )}
+            {pestana === 'sonido' && <PestanaSonido bateria={bateria} borrador={borrador} secuencia={secuencia} cambiar={cambiar} setOctava={setOctava} />}
           </Pestanas>
         </div>
 
