@@ -161,7 +161,7 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
         {teclados.map((teclado, i) => {
           const vista = { inicio: teclado.inicio, visibles: Math.min(teclado.visibles, maximo) };
           return (
-            <section key={i} class={`max-h-80 min-h-0 flex-1 flex-col px-1 ${i === 0 ? (dobles ? 'flex portrait:hidden' : 'hidden') : 'flex'}`}>
+            <section key={i} class={`max-h-80 min-h-0 flex-1 flex-col px-1 portrait:max-h-none ${i === 0 ? (dobles ? 'flex portrait:hidden' : 'hidden') : 'flex'}`}>
               <MapaPiano indice={i} maximo={maximo} {...vista} />
               <Teclas {...vista} />
             </section>

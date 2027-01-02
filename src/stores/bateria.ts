@@ -57,7 +57,9 @@ export const golpear = (pieza: Pieza) => {
 };
 
 export const cargarBateria = async () => {
-  $vista.set(leerVista(leer(CLAVE_VISTA)));
+  const guardada = leer(CLAVE_VISTA);
+  // Sin elección propia, en vertical los pads se ven más grandes que el dibujo.
+  $vista.set(guardada === null && matchMedia('(orientation: portrait)').matches ? 'pads' : leerVista(guardada));
   $teclas.set(leerTeclas(leer(CLAVE_TECLAS)));
   cambiarKit(leer(CLAVE_KIT) ?? '');
   try {
