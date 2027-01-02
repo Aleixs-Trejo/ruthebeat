@@ -85,9 +85,9 @@ export const activarAudio = () => {
   if (Tone.getContext().state !== 'running') void Tone.start();
 };
 
-export const atacar = (nota: string) => {
+export const atacar = (nota: string, fuerza = 1) => {
   activarAudio();
-  obtenerCadena().instrumento.triggerAttack(nota);
+  obtenerCadena().instrumento.triggerAttack(nota, undefined, fuerza);
 };
 
 export const soltar = (nota: string) => void cadena?.instrumento.triggerRelease(nota);

@@ -1,5 +1,5 @@
 interface Salida {
-  atacar: (midi: number) => void;
+  atacar: (midi: number, fuerza: number) => void;
   soltar: (midi: number) => void;
 }
 
@@ -24,13 +24,13 @@ export const crearVoces = ({ atacar, soltar }: Salida) => {
   };
 
   return {
-    pulsar: (fuente: string, midi: number) => {
+    pulsar: (fuente: string, midi: number, fuerza = 1) => {
       if (fuentes.get(fuente) === midi) return;
       levantar(fuente);
       fuentes.set(fuente, midi);
       if (sonando.has(midi)) soltar(midi);
       sonando.add(midi);
-      atacar(midi);
+      atacar(midi, fuerza);
     },
     levantar,
     sustain: (activo: boolean) => {

@@ -61,3 +61,11 @@ test('soltar todo no deja notas colgadas, ni con pedal', () => {
   voces.soltarTodo();
   expect(log.filter(x => x.startsWith('-')).sort()).toEqual(['-60', '-64']);
 });
+
+test('la fuerza de la tecla llega al ataque; sin ella es la normal', () => {
+  const ataques: [number, number][] = [];
+  const voces = crearVoces({ atacar: (midi, fuerza) => void ataques.push([midi, fuerza]), soltar: () => {} });
+  voces.pulsar('a', 60, 0.4);
+  voces.pulsar('b', 62);
+  expect(ataques).toEqual([[60, 0.4], [62, 1]]);
+});

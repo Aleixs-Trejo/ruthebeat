@@ -35,9 +35,9 @@ const guardar = (clave: string, valor: string) => {
 };
 
 const voces = crearVoces({
-  atacar: midi => {
-    atacar(nombreNota(midi));
-    anotarAtaque(midi);
+  atacar: (midi, fuerza) => {
+    atacar(nombreNota(midi), fuerza);
+    anotarAtaque(midi, fuerza);
   },
   soltar: midi => {
     soltar(nombreNota(midi));
@@ -46,8 +46,8 @@ const voces = crearVoces({
 });
 const publicar = () => $pulsadas.set(voces.pulsadas());
 
-export const pulsar = (fuente: string, midi: number) => {
-  voces.pulsar(fuente, midi);
+export const pulsar = (fuente: string, midi: number, fuerza = 1) => {
+  voces.pulsar(fuente, midi, fuerza);
   publicar();
 };
 

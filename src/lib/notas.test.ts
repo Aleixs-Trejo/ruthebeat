@@ -34,3 +34,10 @@ test('el recorte descarta lo de fuera y acorta lo que se pasa', () => {
   expect(notasEnTramo([nota(-0.05, 0.5), nota(-1, 0.5), nota(1, 5), nota(3, 1)], 0, 2)).toEqual([nota(0, 0.5), nota(1, 1)]);
   expect(notasEnTramo([nota(0.5, 1), nota(1.5, 1)], 1, 2)).toEqual([nota(1.5, 0.5)]);
 });
+
+test('la grabación guarda la fuerza solo si no es la normal', () => {
+  const registro = crearRegistro();
+  registro.atacar(60, 0, 0.4);
+  registro.atacar(62, 0, 1);
+  expect(registro.cerrar(1)).toEqual([{ midi: 60, inicio: 0, duracion: 1, fuerza: 0.4 }, { midi: 62, inicio: 0, duracion: 1 }]);
+});

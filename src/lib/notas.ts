@@ -37,9 +37,9 @@ export const crearRegistro = () => {
     abiertas.delete(midi);
   };
   return {
-    atacar: (midi: number, en: number) => {
+    atacar: (midi: number, en: number, fuerza = 1) => {
       soltar(midi, en);
-      const nota = { midi, inicio: en, duracion: 0 };
+      const nota: Nota = { midi, inicio: en, duracion: 0, ...(fuerza !== 1 && { fuerza }) };
       abiertas.set(midi, nota);
       notas.push(nota);
     },

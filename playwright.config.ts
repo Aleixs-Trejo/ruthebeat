@@ -5,6 +5,8 @@ export default defineConfig({
   // Con otro sufijo, `bun test` no las toma.
   testMatch: '*.e2e.ts',
   timeout: 60_000,
+  // Generar el audio de un proyecto tarda con varias pruebas a la vez.
+  expect: { timeout: 20_000 },
   use: {
     baseURL: 'http://localhost:4321',
     trace: 'retain-on-failure',

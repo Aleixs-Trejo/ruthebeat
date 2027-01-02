@@ -46,7 +46,7 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
       if (!m || $toma.get()) return;
       if (m.tipo === 'pedal') pisarSustain(m.pisado);
       else if (m.tipo === 'levantar') levantar(`midi-${m.midi}`);
-      else if (esDelPiano(m.midi)) pulsar(`midi-${m.midi}`, m.midi);
+      else if (esDelPiano(m.midi)) pulsar(`midi-${m.midi}`, m.midi, m.fuerza);
     };
     // También los que se enchufen después.
     const oir = () => midi.inputs.forEach(entrada => (entrada.onmidimessage = alLlegar));

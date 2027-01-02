@@ -11,7 +11,7 @@ export const empezarRegistro = (primerTiempo: number) => {
   cero = primerTiempo;
 };
 
-export const anotarAtaque = (midi: number) => registro?.atacar(midi, ahora() - cero);
+export const anotarAtaque = (midi: number, fuerza: number) => registro?.atacar(midi, ahora() - cero, fuerza);
 export const anotarSuelta = (midi: number) => registro?.soltar(midi, ahora() - cero);
 export const anotarGolpe = (pieza: IdPieza, fuerza: number) => registro?.golpe(pieza, fuerza, ahora() - cero);
 
