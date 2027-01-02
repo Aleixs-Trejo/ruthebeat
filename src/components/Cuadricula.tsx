@@ -5,6 +5,7 @@ import { alargar, alternar, barras, casillaEn, celdasDe, COMPASES_MAXIMOS, divis
 import { notasDeAcorde, type IdAcorde } from '../lib/acordes';
 import { filaDe, frenar, quitar, type Portapapeles, type Recuadro } from '../lib/seleccion';
 import { camaraEn, type Vista } from '../lib/vista';
+import { tramoVisible } from '../lib/tramoVisible';
 
 export interface Fila {
   clave: string;
@@ -14,6 +15,10 @@ export interface Fila {
   oscura?: boolean;
   escala?: 'tonica' | 'dentro' | 'fuera';
 }
+
+const COMPASES_ENTEROS = 16;
+// Ancho de la columna de nombres con su separación.
+const NOMBRES = 82;
 
 // Cada tiempo, con sus 2 px de separación, ocupa en proporción a lo que dura.
 const baseDe = (ancho: number, largo: number) => `${largo / 12} 0 ${((ancho + 2) * largo) / 12 - 2}px`;
@@ -89,17 +94,25 @@ interface PropsFila {
   sombra: Sombra[];
   recuadro?: Recuadro;
   seleccionando: boolean;
+  // Los compases que se dibujan y el ancho de lo que queda antes y después.
+  desde: number;
+  hasta: number;
+  antes: number;
+  despues: number;
 }
 
-// Con 64 compases son miles de botones: solo se redibuja la fila que cambió.
+// Un hueco del ancho de los compases que no se dibujan.
+const Hueco = ({ ancho }: { ancho: number }) => (ancho > 0 ? <div class="shrink-0" style={{ width: `${ancho}px` }} /> : null);
+
+// En pistas largas son miles de botones: solo se redibuja la fila que cambió.
 // Sin preact/compat: cambiaría onChange y onBlur en toda la app.
 class FilaCasillas extends Component<PropsFila> {
   shouldComponentUpdate(ahora: PropsFila) {
     const antes = this.props;
-    return antes.firma !== ahora.firma || antes.ancho !== ahora.ancho || antes.baja !== ahora.baja || antes.fila.clave !== ahora.fila.clave;
+    return antes.firma !== ahora.firma || antes.ancho !== ahora.ancho || antes.baja !== ahora.baja || antes.fila.clave !== ahora.fila.clave || antes.desde !== ahora.desde || antes.hasta !== ahora.hasta;
   }
 
-  render({ fila, ancho, baja, teclas, secuencia, acciones, seleccion, sombra, recuadro, seleccionando }: PropsFila) {
+  render({ fila, ancho, baja, teclas, secuencia, acciones, seleccion, sombra, recuadro, seleccionando, desde, hasta, antes, despues }: PropsFila) {
     const numero = filaDe(fila);
     const celdas = celdasDe(secuencia);
     // Cada tiempo con su compás y su lugar dentro de él.
@@ -107,7 +120,9 @@ class FilaCasillas extends Component<PropsFila> {
     return (
       <div class="flex items-center gap-0.5">
         <span class={`sticky left-0 z-20 flex ${baja ? 'h-5' : 'h-8'} w-20 shrink-0 items-center truncate bg-panel text-xs font-bold ${fila.escala === 'tonica' ? 'text-turquesa' : fila.escala === 'fuera' ? 'text-white/30' : fila.oscura ? 'text-white/60' : ''}`} title={fila.nombre}>{fila.nombre}</span>
+        <Hueco ancho={antes} />
         {tiempos.map((t, tiempo) => {
+          if (t.compas < desde || t.compas >= hasta) return null;
           const division = divisionDe(secuencia, tiempo);
           return (
             // Cada tiempo mide según lo que dura: así la línea avanza pareja.
@@ -156,6 +171,7 @@ class FilaCasillas extends Component<PropsFila> {
             </div>
           );
         })}
+        <Hueco ancho={despues} />
       </div>
     );
   }
@@ -171,12 +187,19 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
   const lazo = useRef<HTMLDivElement>(null);
   // La casilla a la que vuelve Tab.
   const foco = useRef('');
+  const pendiente = useRef('');
   useEffect(() => {
     const cuadro = marco.current!;
     const destino = cuadro.querySelector<HTMLElement>(foco.current || 'button[data-paso]') ?? cuadro.querySelector<HTMLElement>('button[data-paso]');
     const antes = cuadro.querySelector<HTMLElement>('button[data-paso][tabindex="0"]');
     if (antes && antes !== destino) antes.tabIndex = -1;
     if (destino) destino.tabIndex = 0;
+    // La casilla a la que saltaron Inicio o Fin ya está dibujada.
+    const esperada = pendiente.current && cuadro.querySelector<HTMLElement>(pendiente.current);
+    if (esperada) {
+      pendiente.current = '';
+      esperada.focus();
+    }
   });
   const origenLazo = useRef({ x: 0, y: 0 });
   const puntero = useRef('mouse');
@@ -192,6 +215,18 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
   const actual = Math.max(0, celdas.findLastIndex(c => c.paso <= marca * partes + 1e-6));
   // Con seisillos todo se ensancha para que se puedan tocar.
   const ancho = Math.round((Object.values(secuencia.divisiones ?? {}).includes(6) ? 202 : 134) * zoom);
+  // En pistas largas solo se dibuja lo que se ve; las cortas van enteras y se estiran a lo ancho.
+  const larga = secuencia.compases > COMPASES_ENTEROS;
+  const inicios = compases.reduce((lista, b) => [...lista, lista.at(-1)! + b.tiempos.reduce((n, t) => n + ((ancho + 2) * t.largo) / 12, 0)], [0]);
+  const [visibles, setVisibles] = useState<[number, number]>([0, COMPASES_ENTEROS]);
+  const [desde, hasta] = larga ? visibles : [0, secuencia.compases];
+  const antes = Math.max(0, inicios[desde]! - 2);
+  const despues = Math.max(0, inicios.at(-1)! - inicios[Math.min(hasta, secuencia.compases)]! - 2);
+  const mirar = () => {
+    const caja = marco.current!;
+    const nuevos = tramoVisible(inicios, caja.scrollLeft - NOMBRES, caja.clientWidth);
+    setVisibles(ya => (ya[0] === nuevos[0] && ya[1] === nuevos[1] ? ya : nuevos));
+  };
   // Al alejar, las filas también se achican para que entren más.
   const baja = zoom < 1;
   // Tiempos que se están marcando en la regla.
@@ -204,6 +239,14 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
   const area = useRef<HTMLDivElement>(null);
   // Con el dedo en la regla, mover la tira cambiaría la casilla bajo él.
   const enRegla = useRef(false);
+
+  useEffect(() => {
+    if (!larga) return;
+    mirar();
+    const observador = new ResizeObserver(mirar);
+    observador.observe(marco.current!);
+    return () => observador.disconnect();
+  }, [larga, ancho, secuencia.compases, secuencia.compas]);
 
   // Si abre a mitad de la pista, se muestra ahí. Espera a que la ventana esté visible.
   useEffect(() => {
@@ -460,11 +503,18 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
     if (!destino) return;
     e.preventDefault();
     const [a, b] = destino as [number, number];
-    if (filas[a] && celdas[b]) marco.current!.querySelector<HTMLElement>(casillaDe(filaDe(filas[a]), celdas[b].paso))?.focus();
+    if (!filas[a] || !celdas[b]) return;
+    const selector = casillaDe(filaDe(filas[a]), celdas[b].paso);
+    const casilla = marco.current!.querySelector<HTMLElement>(selector);
+    if (casilla) return casilla.focus();
+    // Inicio y Fin caen fuera de lo dibujado: primero se lleva la tira allí.
+    pendiente.current = selector;
+    marco.current!.scrollLeft = b ? marco.current!.scrollWidth : 0;
+    mirar();
   };
 
   return (
-    <div ref={marco} onFocusCapture={enfocar} onKeyDown={recorrer} class="overflow-x-auto pb-2 corto:min-h-32 corto:flex-1 corto:overflow-y-auto corto:pb-0" role="group" aria-label="Cuadrícula">
+    <div ref={marco} onScroll={larga ? mirar : undefined} onFocusCapture={enfocar} onKeyDown={recorrer} class="overflow-x-auto pb-2 corto:min-h-32 corto:flex-1 corto:overflow-y-auto corto:pb-0" role="group" aria-label="Cuadrícula">
       <div
         class="relative flex w-max min-w-full flex-col gap-0.5 overflow-x-clip"
         onPointerDownCapture={empezar}
@@ -547,6 +597,10 @@ export const Cuadricula = ({ secuencia, teclas, filas, fuerza = 1, flame, redobl
             sombra={sombra}
             recuadro={recuadro}
             seleccionando={seleccionando}
+            desde={desde}
+            hasta={hasta}
+            antes={antes}
+            despues={despues}
             ancho={ancho}
             baja={baja}
             teclas={teclas}

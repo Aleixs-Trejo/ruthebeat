@@ -25,8 +25,8 @@ test('pegar más allá del final agrega compases', () => {
   expect(pegar(base, clip, 48, caja, 'bateria').secuencia.compases).toBe(2);
 });
 
-test('pasado el compás 64 se descarta', () => {
-  const p = pegar(base, clip, 64 * 48, caja, 'bateria');
+test('pasado el compás 256 se descarta', () => {
+  const p = pegar(base, clip, 256 * 48, caja, 'bateria');
   expect(p.descarta).toBe(true);
   expect(p.pegadas).toEqual([]);
   expect(p.secuencia.compases).toBe(1);
@@ -90,7 +90,7 @@ test('avisa aparte si dos notas caen en la misma casilla', () => {
 
 test('recortar una nota en el último compás cuenta como descarte', () => {
   const larga = alargar(poner(secuenciaVacia(), { paso: 0, midi: 60 }), { paso: 0, midi: 60 }, 21);
-  expect(pegar(larga, copiar(larga.casillas, todo(larga)!), 64 * 48 - 12, -60, 'teclado').descarta).toBe(true);
+  expect(pegar(larga, copiar(larga.casillas, todo(larga)!), 256 * 48 - 12, -60, 'teclado').descarta).toBe(true);
 });
 
 test('agregar un compás conserva las mismas notas, así sigue la selección', () => {

@@ -23,12 +23,12 @@ test('una nota larga no invade la siguiente ni pasa del final', () => {
   expect(notasDe(t, 'teclado', 90)[0]!.duracion).toBeCloseTo(60 / 90 / 4);
 });
 
-test('los compases van de 1 a 64 y acortar descarta lo que queda fuera', () => {
+test('los compases van de 1 a 256 y acortar descarta lo que queda fuera', () => {
   const t = alargar(alternar(alternar(fijarCompases(vacia, 2), { paso: 42, midi: 60 }), { paso: 60, midi: 62 }), { paso: 42, midi: 60 }, 54);
   expect(casillasFuera(t, 1)).toBe(true);
   expect(casillasFuera(t, 2)).toBe(false);
   expect(fijarCompases(t, 1).casillas).toEqual([{ paso: 42, largo: 6, midi: 60 }]);
-  expect([0, 999, 2.7, NaN].map(n => fijarCompases(vacia, n).compases)).toEqual([1, 64, 2, 1]);
+  expect([0, 999, 2.7, NaN].map(n => fijarCompases(vacia, n).compases)).toEqual([1, 256, 2, 1]);
 });
 
 test('los datos dañados se ignoran', () => {
@@ -49,10 +49,10 @@ test('un tramo se copia a continuación, reemplazando lo que había', () => {
   expect(copiarCompases(una, 1, 1, 1).pisa).toBe(false);
 });
 
-test('las copias no pasan de 64 compases', () => {
-  expect(copiarCompases(fijarCompases(una, 4), 1, 4, 999).secuencia.compases).toBe(64);
-  const llena = fijarCompases(una, 64);
-  expect(copiarCompases(llena, 61, 64, 1).secuencia).toBe(llena);
+test('las copias no pasan de 256 compases', () => {
+  expect(copiarCompases(fijarCompases(una, 4), 1, 4, 999).secuencia.compases).toBe(256);
+  const llena = fijarCompases(una, 256);
+  expect(copiarCompases(llena, 253, 256, 1).secuencia).toBe(llena);
 });
 
 test('el último compás escrito ignora los vacíos del final', () => {

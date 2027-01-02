@@ -26,7 +26,7 @@ export const FUERZAS = [
   { valor: 1.4, nombre: 'Acento' },
 ];
 // En 12/8 y muy lento pueden pasar de los 8 minutos: se comprueba al generar.
-export const COMPASES_MAXIMOS = 64;
+export const COMPASES_MAXIMOS = 256;
 
 export interface Casilla {
   // Inicio y largo, en partes.
@@ -62,9 +62,22 @@ export const secuenciaVacia = (): Secuencia => ({ compases: 1, casillas: [], par
 export const actualizar = (s: Secuencia): Secuencia =>
   s.partes === 12 ? s : { ...s, partes: 12, casillas: s.casillas.map(c => c && { ...c, paso: c.paso * 3, largo: c.largo * 3 }) };
 
-export const barras = (s: Secuencia) => barrasDe(s.compas, s.compases);
+// Se piden una vez por nota: con cientos de compases, rehacerlas cada vez traba.
+const calculadas = new WeakMap<Secuencia, ReturnType<typeof barrasDe>>();
 
-export const tiemposDe = (s: Secuencia) => barras(s).flatMap(b => b.tiempos);
+export const barras = (s: Secuencia) => {
+  let listas = calculadas.get(s);
+  if (!listas) calculadas.set(s, (listas = barrasDe(s.compas, s.compases)));
+  return listas;
+};
+
+const planos = new WeakMap<Secuencia, ReturnType<typeof barrasDe>[number]['tiempos']>();
+
+export const tiemposDe = (s: Secuencia) => {
+  let listos = planos.get(s);
+  if (!listos) planos.set(s, (listos = barras(s).flatMap(b => b.tiempos)));
+  return listos;
+};
 
 export const divisionDe = (s: Secuencia, tiempo: number): Division => s.divisiones?.[tiempo] ?? 4;
 
