@@ -48,6 +48,7 @@ Necesitas Node 22.12 o superior y [Bun](https://bun.sh).
 bun install
 bun dev        # servidor local en http://localhost:4321
 bun test       # pruebas
+bun run e2e    # pruebas de pantalla (Playwright)
 bun run check  # revisión de tipos
 bun run build  # sitio estático en dist/
 bunx tauri build  # instalador de Windows (requiere Rust)
