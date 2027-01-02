@@ -11,7 +11,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "test": "bun test",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/preact": "~6.0.5",
@@ -27,6 +28,7 @@
     "web-audio-beat-detector": "^8.2.39"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tauri-apps/cli": "2",
     "@types/bun": "^1.5.0",
     "typescript": "^5"
