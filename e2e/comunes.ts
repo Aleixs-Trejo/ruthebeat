@@ -1,8 +1,11 @@
 import { expect, test as base, type Page } from '@playwright/test';
 
 // Cualquier error de la página hace fallar la prueba, igual que un desborde horizontal.
-export const test = base.extend({
-  page: async ({ page }, usar) => {
+export const test = base.extend<{ conAyuda: boolean }>({
+  // La ayuda de primer uso taparía las demás pruebas.
+  conAyuda: false,
+  page: async ({ page, conAyuda }, usar) => {
+    if (!conAyuda) await page.addInitScript(() => ['estudio', 'editor'].forEach(de => localStorage.setItem(`ruthebeat:ayuda:${de}`, '1')));
     const errores: string[] = [];
     page.on('pageerror', e => errores.push(e.message));
     await usar(page);

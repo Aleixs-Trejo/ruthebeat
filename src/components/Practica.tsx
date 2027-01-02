@@ -157,11 +157,15 @@ export const Practica = ({ pista }: { pista: Pista }) => {
     vencer(actual.objetivos, Infinity);
     parar();
     const logrado = puntaje(actual.objetivos, actual.deMas);
-    if (actual.completa && logrado > (record ?? -1)) {
-      setRecord(logrado);
-      try {
-        localStorage.setItem(clave, String(logrado));
-      } catch {}
+    // Con la función: al repetir, esta vuelta se creó antes del último récord.
+    if (actual.completa) {
+      setRecord(anterior => {
+        if (anterior !== null && anterior >= logrado) return anterior;
+        try {
+          localStorage.setItem(clave, String(logrado));
+        } catch {}
+        return logrado;
+      });
     }
     if (ajustes.repetir) {
       setVuelta(logrado);

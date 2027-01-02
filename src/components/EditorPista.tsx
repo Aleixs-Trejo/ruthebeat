@@ -23,6 +23,7 @@ import { Cuadricula, type Fila } from './Cuadricula';
 import { VENTANA } from './estilos';
 import { abarcar, conGolpe, copiar, estirar, enRecuadro, filaDe, pegar, quitar, todo, type Portapapeles, type Recuadro } from '../lib/seleccion';
 import { ID_ATAJOS } from './Atajos';
+import { Ayuda } from './Ayuda';
 import { BarraEditor } from './editor/BarraEditor';
 import { PestanaCompases } from './editor/PestanaCompases';
 import { PestanaNotas } from './editor/PestanaNotas';
@@ -440,15 +441,18 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
       }}
     >
       <div class="flex flex-col gap-3 corto:h-full corto:gap-1" inert={guardando}>
-        <input
-          type="text"
-          aria-label="Nombre de la pista"
-          maxLength={40}
-          autoComplete="off"
-          class={`min-h-10 w-full shrink-0 rounded-md border border-black bg-fondo px-2 text-base font-bold ${plegado}`}
-          value={borrador.nombre}
-          onInput={e => renombrar(e.currentTarget.value)}
-        />
+        <div class={`flex shrink-0 gap-1 ${plegado}`}>
+          <input
+            type="text"
+            aria-label="Nombre de la pista"
+            maxLength={40}
+            autoComplete="off"
+            class="min-h-10 min-w-0 flex-1 rounded-md border border-black bg-fondo px-2 text-base font-bold"
+            value={borrador.nombre}
+            onInput={e => renombrar(e.currentTarget.value)}
+          />
+          <Ayuda de="editor" />
+        </div>
 
         <BarraEditor
           escuchando={escuchando}
