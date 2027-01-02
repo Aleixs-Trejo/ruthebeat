@@ -12,7 +12,8 @@
     "preview": "astro preview",
     "test": "bun test",
     "check": "tsc --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "capturas": "playwright test -c playwright.capturas.config.ts"
   },
   "dependencies": {
     "@astrojs/preact": "~6.0.5",
@@ -31,6 +32,7 @@
     "@playwright/test": "^1.66.1",
     "@tauri-apps/cli": "2",
     "@types/bun": "^1.5.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "sharp": "^0.35.6"
   }
 }

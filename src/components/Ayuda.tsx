@@ -1,38 +1,23 @@
-import { CircleHelp } from 'lucide-preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { CircleHelp, X } from 'lucide-preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { GUIAS, type RutaAyuda } from '../lib/ayuda';
+import { Temas } from './ayuda/Temas';
 import { BOTON, BOTON_ICONO } from './estilos';
 
-const GUIAS = {
-  estudio: {
-    titulo: 'Cómo usar el Estudio',
-    puntos: [
-      'Crea pistas tocando (Teclado, Batería o Micrófono), escribiéndolas en la cuadrícula o importando un archivo.',
-      'En cada pista ajustas volumen y paneo; en el teléfono, dentro de «Controles».',
-      'Con «Practicar» tocas la pista encima de las demás y recibes un puntaje.',
-      'La vista «Canción» muestra las pistas en el tiempo y permite repetir un tramo.',
-      'Las flechas de deshacer (Ctrl+Z) recuperan una pista borrada o un ajuste.',
-      'Todo se guarda en este dispositivo: descarga «Proyecto» para respaldarlo.',
-    ],
-  },
-  editor: {
-    titulo: 'Cómo usar el editor',
-    puntos: [
-      'Toca una casilla para poner o quitar una nota. En teclado, arrastra sobre ella para alargarla.',
-      'Toca los números de arriba para mover la línea desde donde se escucha.',
-      'Para elegir varias notas usa «Seleccionar», o Ctrl + arrastrar en la computadora.',
-      'En teclado, arrastra en la franja «Pedal» para marcar dónde está pisado; toca un tramo para quitarlo.',
-      'En «Compases» agregas, copias y borras compases, y cambias tresillos.',
-      'Nada se guarda en el proyecto hasta pulsar «Guardar».',
-    ],
-  },
-};
-
-// Sale sola la primera vez; después, con el botón.
-export const Ayuda = ({ de }: { de: keyof typeof GUIAS }) => {
+// `alEntrar`: la primera vez se abre sola.
+export const Ayuda = ({ de, alEntrar = false }: { de: RutaAyuda; alEntrar?: boolean }) => {
   const ventana = useRef<HTMLDialogElement>(null);
-  const { titulo, puntos } = GUIAS[de];
+  // El contenido se monta al abrir: cerrada no pide capturas.
+  const [abierta, setAbierta] = useState(false);
+  const { titulo } = GUIAS[de];
+
+  const abrir = () => {
+    setAbierta(true);
+    ventana.current!.showModal();
+  };
 
   useEffect(() => {
+    if (!alEntrar) return;
     const clave = `ruthebeat:ayuda:${de}`;
     // Con el almacenamiento bloqueado no se puede recordar: mejor no salir en cada visita.
     try {
@@ -42,25 +27,34 @@ export const Ayuda = ({ de }: { de: keyof typeof GUIAS }) => {
       return;
     }
     // Después de que la ventana que la contiene se haya abierto.
-    const cuadro = requestAnimationFrame(() => ventana.current?.showModal());
+    const cuadro = requestAnimationFrame(abrir);
     return () => cancelAnimationFrame(cuadro);
-  }, []);
+  }, [alEntrar]);
 
   return (
     <>
-      <button type="button" class={`${BOTON_ICONO} bg-fondo text-white`} aria-label="Ayuda" title="Ayuda" aria-haspopup="dialog" onClick={() => ventana.current!.showModal()}>
-        <CircleHelp aria-hidden="true" size={18} />
+      <button type="button" class={`${BOTON_ICONO} bg-tecla-clara text-fondo`} aria-label="Ayuda" title="Ayuda" aria-haspopup="dialog" onClick={abrir}>
+        <CircleHelp aria-hidden="true" size={20} />
       </button>
-      <dialog ref={ventana} aria-label={titulo} class="m-auto max-h-[90dvh] w-[92vw] max-w-md overflow-y-auto rounded-xl border border-black bg-panel p-4 text-sm text-white backdrop:bg-black/60">
-        <form method="dialog" class="flex flex-col gap-3">
-          <p class="text-base font-bold">{titulo}</p>
-          <ul class="flex list-disc flex-col gap-2 pl-5">
-            {puntos.map(p => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-          <button type="submit" class={`${BOTON} self-center bg-ambar text-fondo`}>Entendido</button>
-        </form>
+      <dialog
+        ref={ventana}
+        aria-label={titulo}
+        class="m-auto max-h-[92dvh] w-[94vw] max-w-3xl flex-col rounded-xl border border-black bg-panel p-0 text-left text-sm font-normal text-white backdrop:bg-black/60 open:flex"
+        onClose={() => setAbierta(false)}
+        // Las teclas son de la ayuda: que no lleguen al instrumento ni al editor que está detrás.
+        onKeyDown={e => e.stopPropagation()}
+        onClick={e => e.target === e.currentTarget && e.currentTarget.close()}
+      >
+        <div class="flex items-center justify-between gap-2 border-b border-black p-3">
+          <h2 class="text-base font-bold">{titulo}</h2>
+          <button type="button" class={`${BOTON_ICONO} bg-tecla-clara text-fondo`} aria-label="Cerrar" title="Cerrar" onClick={() => ventana.current!.close()}>
+            <X aria-hidden="true" size={20} />
+          </button>
+        </div>
+        <div class="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
+          {abierta && <Temas de={de} />}
+          <button type="button" class={`${BOTON} shrink-0 self-center bg-ambar text-fondo`} onClick={() => ventana.current!.close()}>Entendido</button>
+        </div>
       </dialog>
     </>
   );

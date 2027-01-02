@@ -2,7 +2,6 @@ import { useStore } from '@nanostores/preact';
 import { Redo2, Undo2 } from 'lucide-preact';
 import { useEffect } from 'preact/hooks';
 import { $pasos, deshacerPaso, rehacerPaso } from '../stores/pasos';
-import { Ayuda } from './Ayuda';
 import { BOTON_ICONO } from './estilos';
 
 export const DeshacerEstudio = ({ ocupado }: { ocupado: boolean }) => {
@@ -24,7 +23,6 @@ export const DeshacerEstudio = ({ ocupado }: { ocupado: boolean }) => {
   const boton = `${BOTON_ICONO} bg-tecla-clara text-fondo disabled:opacity-40`;
   return (
     <div class="flex justify-end gap-1">
-      <Ayuda de="estudio" />
       <button type="button" class={boton} aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={ocupado || !pasado.length} onClick={() => void deshacerPaso()}>
         <Undo2 aria-hidden="true" size={18} />
       </button>

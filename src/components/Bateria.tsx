@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { etiquetaTecla, KITS, PIEZAS, piezaPorTecla, type IdPieza, type Teclas } from '../lib/bateria';
 import { $cargandoKit, $golpe, $kit, $teclas, $vista, alternarVista, cambiarKit, cargarBateria, golpear } from '../stores/bateria';
 import { cargarSonido } from '../stores/teclado';
+import { Ayuda } from './Ayuda';
 import { BarraComun, tecladoOcupado } from './BarraComun';
 import { ConfigTeclas } from './ConfigTeclas';
 import { DibujoBateria } from './DibujoBateria';
@@ -105,6 +106,7 @@ export default function Bateria({ children }: { children?: ComponentChildren }) 
           ))}
         </select>
         <ConfigTeclas />
+        <Ayuda de="bateria" />
         <button type="button" class={`${BOTON_ICONO} bg-rosa text-fondo`} aria-label={vista === 'pads' ? 'Ver batería' : 'Ver pads'} title={vista === 'pads' ? 'Ver batería' : 'Ver pads'} onClick={alternarVista}>
           {vista === 'pads' ? <Drum aria-hidden="true" size={20} /> : <Grid3x3 aria-hidden="true" size={20} />}
         </button>

@@ -451,7 +451,7 @@ export const EditorPista = ({ pista, nueva, bpm, swing, marcaInicial = 0, alCerr
             value={borrador.nombre}
             onInput={e => renombrar(e.currentTarget.value)}
           />
-          <Ayuda de="editor" />
+          <Ayuda de="editor" alEntrar />
         </div>
 
         <BarraEditor

@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/preact';
 import { ChevronLeft } from 'lucide-preact';
 import { useEffect } from 'preact/hooks';
 import { $proyecto, cargarEstudio, detener, rutaEstudio } from '../stores/estudio';
+import { Ayuda } from './Ayuda';
 import { BOTON } from './estilos';
 import { ListaProyectos } from './ListaProyectos';
 import { Confirmacion } from './Confirmacion';
@@ -29,7 +30,10 @@ export default function Estudio() {
           <ChevronLeft aria-hidden="true" size={18} />
           {proyecto ? 'Proyectos' : 'Volver'}
         </a>
-        <h1 class="text-xl font-bold">Estudio</h1>
+        <div class="flex items-center gap-2">
+          <h1 class="text-xl font-bold">Estudio</h1>
+          <Ayuda de="estudio" alEntrar={!!proyecto} />
+        </div>
       </nav>
       {proyecto ? <VistaProyecto proyecto={proyecto} /> : <ListaProyectos />}
       <Toaster />

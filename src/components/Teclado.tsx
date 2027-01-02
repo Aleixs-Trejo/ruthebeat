@@ -10,6 +10,7 @@ import { avisar } from '../stores/toast';
 import { $ajustes, $cargando, $fallo, $instrumento, $octava, $sustain, alternarDobles, alternarSustain, cambiarInstrumento, cambiarOctava, cargarAjustes, levantar, pisarSustain, pulsar, soltarTodo } from '../stores/teclado';
 import { BOTON_ICONO } from './estilos';
 import { $toma } from '../stores/grabacion';
+import { Ayuda } from './Ayuda';
 import { BarraComun, tecladoOcupado } from './BarraComun';
 import { MapaPiano } from './MapaPiano';
 import { Teclas } from './Teclas';
@@ -148,6 +149,7 @@ export default function Teclado({ children }: { children?: ComponentChildren }) 
         <button type="button" class={`${BOTON_ICONO} bg-rosa text-fondo portrait:hidden`} aria-label={dobles ? 'Usar un teclado' : 'Usar dos teclados'} title={dobles ? 'Usar un teclado' : 'Usar dos teclados'} onClick={alternarDobles}>
           {dobles ? <Rows2 aria-hidden="true" size={20} /> : <Square aria-hidden="true" size={20} />}
         </button>
+        <Ayuda de="teclado" />
       </BarraComun>
       <p aria-live="polite" class={`text-center text-sm text-ambar ${cargando || fallo ? 'px-2 py-1' : 'sr-only'}`}>
         {cargando ? 'Cargando instrumento…' : fallo ? 'No se pudo cargar el instrumento. Revisa tu conexión y vuelve a elegirlo.' : ''}

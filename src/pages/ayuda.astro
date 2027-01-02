@@ -1,0 +1,33 @@
+---
+import Layout from '../layouts/Layout.astro';
+import BotonVolver from '../components/BotonVolver.astro';
+import { Temas } from '../components/ayuda/Temas';
+import { GUIAS, type RutaAyuda } from '../lib/ayuda';
+
+const rutas = Object.entries(GUIAS) as [RutaAyuda, (typeof GUIAS)[RutaAyuda]][];
+const corto = (titulo: string) => titulo.replace(/^Cómo (usar (el |la )?)?/, '').replace(/^./, letra => letra.toUpperCase());
+---
+
+<Layout titulo="Ayuda: cómo usar cada instrumento | Are U Beat?" descripcion="Guía con capturas del teclado, la batería, el estudio, el editor, la práctica y el afinador.">
+  <main class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-3 text-sm">
+    <div class="flex items-center gap-3">
+      <BotonVolver />
+      <h1 class="text-2xl font-bold">Ayuda</h1>
+    </div>
+    <nav aria-label="Secciones">
+      <ul class="flex flex-wrap gap-2">
+        {rutas.map(([id, { titulo }]) => (
+          <li>
+            <a href={`#${id}`} class="flex min-h-10 items-center rounded-md border border-black bg-turquesa px-3 font-bold text-fondo">{corto(titulo)}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+    {rutas.map(([id, { titulo }]) => (
+      <section id={id} class="flex scroll-mt-3 flex-col gap-3">
+        <h2 class="text-xl font-bold">{titulo}</h2>
+        <Temas de={id} />
+      </section>
+    ))}
+  </main>
+</Layout>

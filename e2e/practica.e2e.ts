@@ -31,6 +31,8 @@ test('las teclas responden justo después de «Empezar» y de «Otra vez»', asy
   await crearProyecto(page);
   const editor = await abrirEditor(page, 'batería');
   await editor.getByRole('button', { name: /^Crash, compás 1, casilla 1$/ }).click();
+  // Una nota al final: si la canción durara 1 s, la tecla podría llegar cuando ya terminó.
+  await editor.getByRole('button', { name: /^Crash, compás 1, casilla 13$/ }).click();
   await editor.getByRole('button', { name: 'Guardar' }).click();
   const controles = page.getByRole('button', { name: 'Controles' });
   await expect(page.getByRole('listitem')).toHaveCount(1);

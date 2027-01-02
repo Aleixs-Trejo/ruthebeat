@@ -15,6 +15,7 @@ import { $proyecto, detener, fondoSin } from '../stores/estudio';
 import { avisar } from '../stores/toast';
 import { barrasDe } from '../lib/compas';
 import { COMPASES_MAXIMOS, PARTES_POR_TIEMPO } from '../lib/secuencia';
+import { Ayuda } from './Ayuda';
 import { BOTON } from './estilos';
 import { AjustesPractica, type Ajustes } from './practica/AjustesPractica';
 import { crearPintor, type Cuadro } from './practica/dibujar';
@@ -310,6 +311,7 @@ export const Practica = ({ pista }: { pista: Pista }) => {
                   {pausa === null ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}
                 </button>
               )}
+              {estado !== 'jugando' && <Ayuda de="practica" />}
               <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} onClick={() => ventana.current!.close()}>Salir</button>
             </div>
           </div>

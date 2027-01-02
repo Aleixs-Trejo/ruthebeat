@@ -21,6 +21,7 @@
         "@playwright/test": "^1.66.1",
         "@tauri-apps/cli": "2",
         "@types/bun": "^1.5.0",
+        "sharp": "^0.35.6",
         "typescript": "^5",
       },
     },
