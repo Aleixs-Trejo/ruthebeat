@@ -1,6 +1,7 @@
 import type { Marcador } from '../../lib/marcador';
 import { puntaje, type Objetivo } from '../../lib/practica';
 import { BOTON } from '../estilos';
+import { enlaceSocialex } from '../../lib/socialex';
 
 interface Props {
   objetivos: Objetivo[];
@@ -26,6 +27,11 @@ export const Resultado = ({ objetivos, deMas, marcador, record, fallos, alRepeti
       {record !== null && <p class="text-sm font-bold text-ambar">Tu récord: {record} %</p>}
       {fallos.length > 0 && <p class="text-sm">Más fallos: {fallos.map(p => `compás ${p.compas} (${p.fallos})`).join(', ')}</p>}
       <div class="flex flex-wrap justify-center gap-2">
+        {marcador.puntos > 0 && (
+          <a class={`${BOTON} bg-turquesa text-fondo`} target="_blank" rel="noreferrer" href={enlaceSocialex('ruthebeat', marcador.puntos, `${puntaje(objetivos, deMas)} % · mejor combo ${marcador.mejor}`)}>
+            Publicar en Socialex
+          </a>
+        )}
         <button type="button" class={`${BOTON} bg-ambar text-fondo`} onClick={alRepetir}>Otra vez</button>
         <button type="button" class={`${BOTON} bg-tecla-clara text-fondo`} onClick={alAjustar}>Cambiar ajustes</button>
       </div>
